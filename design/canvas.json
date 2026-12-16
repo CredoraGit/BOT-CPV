@@ -1,0 +1,154 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "CpvCases.dc.html": {
+   "expand": "fill",
+   "h": 1100,
+   "is_interactive": true,
+   "title": "CPV Master \u2014 cases & history",
+   "w": 1440,
+   "x": 0,
+   "y": 4780
+  },
+  "CpvMasterEdit.dc.html": {
+   "expand": "fill",
+   "h": 1300,
+   "is_interactive": true,
+   "title": "CPV Master \u2014 create / edit",
+   "w": 1440,
+   "x": 1520,
+   "y": 3360
+  },
+  "CpvMasters.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "is_interactive": true,
+   "title": "CPV Master \u2014 list (admin)",
+   "w": 1440,
+   "x": 0,
+   "y": 3360
+  },
+  "CpvMastersUser.dc.html": {
+   "expand": "fill",
+   "h": 960,
+   "is_interactive": true,
+   "title": "CPV Master \u2014 user view",
+   "w": 1440,
+   "x": 3040,
+   "y": 3360
+  },
+  "Dashboard.dc.html": {
+   "expand": "fill",
+   "h": 1040,
+   "is_interactive": true,
+   "title": "Dashboard",
+   "w": 1440,
+   "x": 1520,
+   "y": 0
+  },
+  "Main.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "is_interactive": true,
+   "title": "Login + MFA",
+   "w": 1440,
+   "x": 0,
+   "y": 0
+  },
+  "ProcessEdit.dc.html": {
+   "expand": "fill",
+   "h": 1700,
+   "is_interactive": true,
+   "title": "Process \u2014 create / edit",
+   "w": 1440,
+   "x": 1520,
+   "y": 1540
+  },
+  "Processes.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "is_interactive": true,
+   "title": "Process \u2014 list",
+   "w": 1440,
+   "x": 0,
+   "y": 1540
+  },
+  "Reports.dc.html": {
+   "expand": "fill",
+   "h": 1060,
+   "is_interactive": true,
+   "title": "Reports \u2014 CPV report",
+   "w": 1440,
+   "x": 0,
+   "y": 6200
+  },
+  "Sidebar.dc.html": {
+   "h": 1000,
+   "title": "Sidebar component",
+   "w": 240,
+   "x": 1520,
+   "y": 6200
+  },
+  "Users.dc.html": {
+   "expand": "fill",
+   "h": 1300,
+   "is_interactive": true,
+   "title": "Users",
+   "w": 1440,
+   "x": 1520,
+   "y": 4780
+  },
+  "DashboardAnimated.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1420,
+   "title": "Dashboard \u2014 previous animated version",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-14T11:29:58Z",
+  "v": 1
+ },
+ "designSystems": [
+  {
+   "artifact": "https://claude.ai/artifact/AAtKgtvE6S4fZ8MEobqvyN",
+   "copiedAt": "2026-12-14T11:29:58Z",
+   "namespace": "credora",
+   "title": "Credora design system",
+   "version": "1797247728-f5eb"
+  }
+ ],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {
+  "t1": {
+   "kind": "title1",
+   "maxW": 2960,
+   "text": "Credora automated CPV platform \u2014 v1 screens",
+   "w": 240,
+   "x": 0,
+   "y": -300
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Dashboard.dc.html",
+  "DashboardAnimated.dc.html",
+  "Processes.dc.html",
+  "ProcessEdit.dc.html",
+  "CpvMasters.dc.html",
+  "CpvMasterEdit.dc.html",
+  "CpvMastersUser.dc.html",
+  "CpvCases.dc.html",
+  "Users.dc.html",
+  "Reports.dc.html",
+  "Sidebar.dc.html"
+ ],
+ "pages": [],
+ "title": "CPV platform screens"
+}

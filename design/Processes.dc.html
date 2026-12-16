@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Processes — Credora CPV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6e236a}a:hover{color:#5a1c57}
+.card{animation:rise .32s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.pbtn{transition:background .12s}.pbtn:hover{background:#5a1c57 !important}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{border-bottom:1px solid #c9cfda;padding:14px 16px;text-align:left;vertical-align:middle}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t tbody tr{transition:background .12s}.t tbody tr:hover{background:#f5f7fa}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 900px; background: #ebeff5; font-family: Inter, system-ui, 'Segoe UI', Arial, sans-serif; color: #333333">
+  <div style="flex: 0 0 auto; position: relative; z-index: 20; display: flex"><dc-import name="Sidebar" active="process" is-admin="{{ true }}" hint-size="72px,900px"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+      <div>
+        <h1 style="margin: 0; font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 30px; letter-spacing: 1px; text-transform: uppercase">Processes</h1>
+      </div>
+      <a class="pbtn" href="ProcessEdit.dc.html" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 22px; border-radius: 999px; background: #6e236a; color: #ffffff; text-decoration: none; font: 500 15px Jost, Futura, Arial, sans-serif">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Create new process</a>
+    </header>
+
+    <section class="card" style="background: #ffffff; border-radius: 16px; box-shadow: 0 1px 2px rgba(45,27,78,0.06), 0 4px 16px rgba(45,27,78,0.06); overflow: hidden">
+      <div style="padding: 16px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+        <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border: 1px solid #8e95a3; border-radius: 999px; flex: 0 1 320px; color: #5f6470">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          <input aria-label="Search processes" placeholder="Search processes" style="border: 0; outline: none; font: inherit; font-size: 14px; width: 100%; color: #333333; background: transparent">
+        </label>
+        <div style="font-size: 13px; color: #5f6470">6 processes</div>
+      </div>
+      <div style="overflow-x: auto">
+      <table class="t" style="font-size: 13px; line-height: 18px; min-width: 900px">
+        <thead><tr>
+          <th scope="col" style="width: 24%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Process</th>
+          <th scope="col" style="width: 11%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">DNC check</th>
+          <th scope="col" style="width: 9%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Retries</th>
+          <th scope="col" style="width: 17%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Calling hours</th>
+          <th scope="col" style="width: 14%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Email CPV API</th>
+          <th scope="col" style="width: 15%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">CPV Masters</th>
+          <th scope="col" style="width: 10%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470; text-align: right">Actions</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row" style="font-weight: 400"><div style="font-weight: 600">ENBD</div><div style="color: #5f6470; font-size: 12px; margin-top: 2px">Cards, personal loans and auto loans</div></th>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font-size: 12px; font-weight: 600">On</span></td>
+            <td>2</td>
+            <td>Mon–Sat · 09:00–18:00</td>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font-size: 12px; font-weight: 600">Configured</span></td>
+            <td><a href="CpvMasters.dc.html" style="text-decoration: none; font-weight: 600">3 masters</a><div style="font-size: 12px; color: #5f6470; margin-top: 2px">Cards · Loans · Auto</div></td>
+            <td style="text-align: right"><a href="ProcessEdit.dc.html" style="text-decoration: none; font-weight: 600">Edit</a></td>
+          </tr>
+          <tr>
+            <th scope="row" style="font-weight: 400"><div style="font-weight: 600">CBD</div><div style="color: #5f6470; font-size: 12px; margin-top: 2px">Personal loan verification</div></th>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font-size: 12px; font-weight: 600">On</span></td>
+            <td>2</td>
+            <td>Mon–Fri · 09:00–17:00</td>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font-size: 12px; font-weight: 600">Configured</span></td>
+            <td><a href="CpvMasters.dc.html" style="text-decoration: none; font-weight: 600">1 master</a><div style="font-size: 12px; color: #5f6470; margin-top: 2px">Personal Loans</div></td>
+            <td style="text-align: right"><a href="ProcessEdit.dc.html" style="text-decoration: none; font-weight: 600">Edit</a></td>
+          </tr>
+          <tr>
+            <th scope="row" style="font-weight: 400"><div style="font-weight: 600">FAB</div><div style="color: #5f6470; font-size: 12px; margin-top: 2px">Card sales verification calls</div></th>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #f5f7fa; color: #5f6470; font-size: 12px; font-weight: 600">Off</span></td>
+            <td>2</td>
+            <td>Mon–Sat · 10:00–19:00</td>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #fde8e6; color: #b42318; font-size: 12px; font-weight: 600">Last call failed</span></td>
+            <td><a href="CpvMasters.dc.html" style="text-decoration: none; font-weight: 600">1 master</a><div style="font-size: 12px; color: #5f6470; margin-top: 2px">Cards</div></td>
+            <td style="text-align: right"><a href="ProcessEdit.dc.html" style="text-decoration: none; font-weight: 600">Edit</a></td>
+          </tr>
+          <tr>
+            <th scope="row" style="font-weight: 400"><div style="font-weight: 600">RAK</div><div style="color: #5f6470; font-size: 12px; margin-top: 2px">RAK card CPV</div></th>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font-size: 12px; font-weight: 600">On</span></td>
+            <td>1</td>
+            <td>Mon–Fri · 09:00–18:00</td>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font-size: 12px; font-weight: 600">Configured</span></td>
+            <td><a href="CpvMasters.dc.html" style="text-decoration: none; font-weight: 600">1 master</a><div style="font-size: 12px; color: #5f6470; margin-top: 2px">Cards</div></td>
+            <td style="text-align: right"><a href="ProcessEdit.dc.html" style="text-decoration: none; font-weight: 600">Edit</a></td>
+          </tr>
+          <tr>
+            <th scope="row" style="font-weight: 400"><div style="font-weight: 600">DIB</div><div style="color: #5f6470; font-size: 12px; margin-top: 2px">Auto finance verification</div></th>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font-size: 12px; font-weight: 600">On</span></td>
+            <td>2</td>
+            <td>Mon–Sat · 09:00–18:00</td>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font-size: 12px; font-weight: 600">Configured</span></td>
+            <td><a href="CpvMasters.dc.html" style="text-decoration: none; font-weight: 600">1 master</a><div style="font-size: 12px; color: #5f6470; margin-top: 2px">Auto Finance</div></td>
+            <td style="text-align: right"><a href="ProcessEdit.dc.html" style="text-decoration: none; font-weight: 600">Edit</a></td>
+          </tr>
+          <tr>
+            <th scope="row" style="font-weight: 400"><div style="font-weight: 600">EIB</div><div style="color: #5f6470; font-size: 12px; margin-top: 2px">New process, setup in progress</div></th>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font-size: 12px; font-weight: 600">On</span></td>
+            <td>2</td>
+            <td>Not set</td>
+            <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: #fdf1dc; color: #8a4b05; font-size: 12px; font-weight: 600">Not configured</span></td>
+            <td><a href="CpvMasterEdit.dc.html" style="text-decoration: none; font-weight: 600">+ Create master</a></td>
+            <td style="text-align: right"><a href="ProcessEdit.dc.html" style="text-decoration: none; font-weight: 600">Edit</a></td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

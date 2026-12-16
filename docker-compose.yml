@@ -1,0 +1,89 @@
+name: cpv-platform
+
+x-app: &app
+  build:
+    context: ./backend
+    target: app
+  image: cpv-backend
+  init: true
+  security_opt: ["no-new-privileges:true"]
+
+x-app-env: &app-env
+  ENVIRONMENT: ${ENVIRONMENT:-production}
+  DB_NAME: ${DB_NAME:-cpv}
+  DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-cpv}
+      POSTGRES_USER: cpv_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U cpv_owner -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Runs once at every start: updates the database structure, then exits.
+  migrate:
+    <<: *app
+    command: ["python", "-m", "app.migrate"]
+    restart: "no"
+    environment:
+      <<: *app-env
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD in .env}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 30s
+      start_interval: 3s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker.main"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      # Healthy while the worker reached the database in the last 60 seconds.
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/worker-alive) )) -lt 60"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  web:
+    build: ./frontend
+    image: cpv-web
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    # Reachable from this computer only. Cloudflare Tunnel / Coolify provides outside access.
+    ports: ["127.0.0.1:${WEB_PORT:-8090}:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres_data:

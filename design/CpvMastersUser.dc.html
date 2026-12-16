@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CPV Master (user view) — Credora CPV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.grid-bg{background-color:#ebeff5;background-image:linear-gradient(rgba(110,35,106,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(110,35,106,.06) 1px,transparent 1px);background-size:32px 32px}
+.node{transition:transform .25s ease-out,filter .25s ease-out}
+.node:hover{transform:translateY(-3px);border-color:#6e236a !important;filter:drop-shadow(0 0 18px rgba(110,35,106,.18))}
+.draw{stroke-dasharray:900;animation:draw 1.6s ease-out both}
+@keyframes draw{from{stroke-dashoffset:900}to{stroke-dashoffset:0}}
+.fadein{animation:fadein 1.6s ease-out both}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.dot{animation:dotp 1.6s ease-out infinite}
+@keyframes dotp{0%{r:4;opacity:1}100%{r:12;opacity:0}}
+.pulse{animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}100%{box-shadow:0 0 0 10px rgba(16,185,129,0)}}
+.ticker{animation:tick 40s linear infinite}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.enter{animation:enter .5s ease-out both}
+@keyframes enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.draw,.fadein,.dot,.pulse,.ticker,.enter{animation:none}}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 960px; font-family: Inter, system-ui, 'Segoe UI', Arial, sans-serif; color: #333333">
+  <div style="flex: 0 0 auto; position: relative; z-index: 20; display: flex"><dc-import name="Sidebar" active="cpv" is-admin="{{ false }}" hint-size="72px,960px"></dc-import></div>
+  <main class="grid-bg" style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; overflow: hidden">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+      <div style="display: flex; align-items: center; gap: 14px">
+        <h1 style="margin: 0; font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 30px; letter-spacing: 2px; text-transform: uppercase; color: #333333">CPV Master</h1>
+        <span style="display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(31,122,77,.35); color: #1f7a4d; background: #e3f4ea; font: 600 11px Jost, Arial, sans-serif; letter-spacing: 1.5px"><span class="pulse" style="width: 8px; height: 8px; border-radius: 999px; background: rgb(16,185,129)"></span>LIVE</span>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid #8e95a3; border-radius: 999px; background: #ffffff; flex: 0 1 380px; color: #5f6470">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input aria-label="Search all my cases" placeholder="Search all my cases…" style="border: 0; outline: none; font: inherit; font-size: 14px; width: 100%; color: #333333; background: transparent">
+      </label>
+    </header>
+
+    <div aria-label="Recent activity" style="height: 36px; border-top: 1px solid #c9cfda; border-bottom: 1px solid #c9cfda; overflow: hidden; display: flex; align-items: center">
+      <div class="ticker" style="display: flex; gap: 40px; white-space: nowrap; font: 400 12px 'JetBrains Mono', Consolas, monospace; color: #5f6470">
+        <sc-for list="{{ ticks }}" as="t" hint-placeholder-count="8">
+          <span><span style="color: {{ t.c }}">●</span> {{ t.text }}</span>
+        </sc-for>
+      </div>
+    </div>
+
+    <sc-for list="{{ lanes }}" as="lane" hint-placeholder-count="2">
+      <section class="enter" style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <h2 style="margin: 0; font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 20px; letter-spacing: 3px; color: #333333">{{ lane.name }}</h2>
+          <span style="padding: 2px 10px; border-radius: 999px; border: 1px solid {{ lane.tagBorder }}; color: {{ lane.tagFg }}; font-size: 11px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase">{{ lane.tag }}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(500px, 1fr)); gap: 16px">
+          <sc-for list="{{ lane.masters }}" as="m" hint-placeholder-count="3">
+            <a class="node" href="CpvCases.dc.html" aria-label="{{ m.aria }}" style="display: flex; align-items: stretch; gap: 20px; padding: 16px 20px 16px 16px; border-radius: 20px; background: #ffffff; box-shadow: 0 1px 2px rgba(45,27,78,0.06), 0 4px 16px rgba(45,27,78,0.06); border: 1px solid rgba(110,35,106,.14); text-decoration: none; color: #333333">
+              <div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+                <div style="display: flex; justify-content: space-between; font: 400 10px 'JetBrains Mono', Consolas, monospace; letter-spacing: 1px; color: #5f6470"><span>CASES / HOUR</span><span>09:00 → NOW</span></div>
+                <svg viewBox="0 0 300 110" width="100%" height="110" preserveAspectRatio="none" aria-hidden="true" style="display: block; overflow: visible">
+                  <line x1="0" y1="27" x2="300" y2="27" stroke="#e6e9ef"></line>
+                  <line x1="0" y1="55" x2="300" y2="55" stroke="#e6e9ef"></line>
+                  <line x1="0" y1="82" x2="300" y2="82" stroke="#e6e9ef"></line>
+                  <path class="fadein" d="{{ m.area }}" fill="rgba(236,72,153,.12)"></path>
+                  <path class="draw" d="{{ m.recv }}" fill="none" stroke="rgb(236,72,153)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>
+                  <path class="draw" d="{{ m.ver }}" fill="none" stroke="rgb(16,185,129)" stroke-width="2" stroke-dasharray="900" stroke-linejoin="round" stroke-linecap="round" style="animation-delay: .3s"></path>
+                  <circle class="dot" cx="{{ m.lx }}" cy="{{ m.ly }}" r="4" fill="none" stroke="rgb(236,72,153)" stroke-width="2"></circle>
+                  <circle cx="{{ m.lx }}" cy="{{ m.ly }}" r="4" fill="rgb(236,72,153)"></circle>
+                </svg>
+                <div style="display: flex; gap: 16px; font-size: 11px; color: #5f6470">
+                  <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 2px; background: rgb(236,72,153)"></span>Received</span>
+                  <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 2px; background: rgb(16,185,129)"></span>Verified</span>
+                </div>
+              </div>
+              <div style="flex: 0 0 160px; display: flex; flex-direction: column; gap: 6px; padding-left: 20px; border-left: 1px solid #c9cfda">
+                <div style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 18px; color: #333333">{{ m.name }}</div>
+                <div style="display: flex; align-items: baseline; gap: 6px"><span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 32px; line-height: 36px; color: #333333">{{ m.today }}</span><span style="font-size: 11px; letter-spacing: 1px; color: #5f6470">TODAY</span></div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5f6470"><span style="width: 8px; height: 8px; border-radius: 999px; background: rgb(16,185,129)"></span>Verified <strong style="margin-left: auto; color: #333333">{{ m.ok }}</strong></div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5f6470"><span style="width: 8px; height: 8px; border-radius: 999px; background: rgb(59,130,246)"></span>In progress <strong style="margin-left: auto; color: #333333">{{ m.prog }}</strong></div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5f6470"><span style="width: 8px; height: 8px; border-radius: 999px; background: rgb(245,158,11)"></span>To review <strong style="margin-left: auto; color: #333333">{{ m.rev }}</strong></div>
+                <span style="margin-top: auto; font: 600 13px Jost, Arial, sans-serif; letter-spacing: .5px; color: #6e236a">Open cases →</span>
+              </div>
+            </a>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const W = 300, H = 110, P = 8;
+    const path = (pts, max) => pts.map((v, i) => (i ? 'L' : 'M') + (i * W / (pts.length - 1)).toFixed(1) + ' ' + (H - P - (v / max) * (H - 2 * P)).toFixed(1)).join(' ');
+    const mk = (name, ok, prog, rev, lane, seed) => {
+      const today = ok + prog + rev;
+      const shape = [0.5, 0.8, 1.15, 1.3, 0.95, 0.7, 1.05, 1.25, 1.1];
+      const recvPts = shape.map((k, i) => Math.round(today / 9 * k * (1 + 0.12 * Math.sin(i * 1.7 + seed))));
+      const verPts = recvPts.map((v, i) => Math.round(v * (i < 7 ? 0.82 : 0.55)));
+      const max = Math.max.apply(null, recvPts) * 1.1;
+      const recv = path(recvPts, max);
+      const last = recvPts[recvPts.length - 1];
+      return { name, ok, prog, rev, today, aria: lane + ' ' + name + ': ' + today + ' cases today, ' + rev + ' to review',
+        recv, ver: path(verPts, max), area: recv + ' L' + W + ' ' + H + ' L0 ' + H + ' Z',
+        lx: String(W), ly: (H - P - (last / max) * (H - 2 * P)).toFixed(1) };
+    };
+    const lanes = [
+      { name: 'ENBD', tag: 'Masked fields hidden', tagBorder: '#c9cfda', tagFg: '#5f6470',
+        masters: [mk('Cards', 156, 24, 6, 'ENBD', 1), mk('Personal Loans', 118, 19, 5, 'ENBD', 2.4), mk('Auto Loans', 70, 11, 3, 'ENBD', 4.1)] },
+      { name: 'RAK', tag: 'Full view', tagBorder: 'rgba(110,35,106,.4)', tagFg: '#6e236a',
+        masters: [mk('Cards', 171, 27, 0, 'RAK', 5.3)] }
+    ];
+    const base = [
+      ['rgb(16,185,129)', 'CPV-10431 · ENBD Cards · verified'], ['rgb(59,130,246)', 'CPV-10437 · ENBD Cards · bot calling'],
+      ['rgb(245,158,11)', 'CPV-10441 · ENBD Cards · sent to review'], ['rgb(59,130,246)', 'CPV-20118 · RAK Cards · email CPV sent'],
+      ['rgb(16,185,129)', 'CPV-30552 · ENBD Personal Loans · verified'], ['rgb(59,130,246)', 'CPV-40210 · ENBD Auto Loans · retry 1/2 queued'],
+      ['rgb(16,185,129)', 'CPV-20121 · RAK Cards · verified'], ['rgb(59,130,246)', 'CPV-10448 · ENBD Cards · queued']
+    ];
+    const ticks = base.concat(base).map(([c, text]) => ({ c, text }));
+    return { lanes, ticks };
+  }
+}
+</script>
+</body>
+</html>

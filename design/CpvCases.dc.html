@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cases — ENBD Cards — Credora CPV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6e236a}a:hover{color:#5a1c57}
+.card{animation:rise .32s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.drop{animation:drop .2s ease-out both}
+@keyframes drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.pbtn{transition:background .12s}.pbtn:hover{background:#5a1c57 !important}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%}
+.t th,.t td{border-bottom:1px solid #c9cfda;padding:12px 14px;text-align:left;vertical-align:middle}
+.t tbody tr:last-child td{border-bottom:0}
+.t tbody tr{cursor:pointer;transition:background .12s}.t tbody tr:hover{background:#f5f7fa}
+input:focus,textarea:focus{outline:2px solid #8b5fbf;outline-offset:2px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1100px; background: #ebeff5; font-family: Inter, system-ui, 'Segoe UI', Arial, sans-serif; color: #333333">
+  <div style="flex: 0 0 auto; position: relative; z-index: 20; display: flex"><dc-import name="Sidebar" active="cpv" is-admin="{{ false }}" hint-size="72px,1100px"></dc-import></div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+      <div>
+        <nav aria-label="Breadcrumb" style="font-size: 13px; color: #5f6470; margin-bottom: 6px"><a href="CpvMastersUser.dc.html" style="text-decoration: none">CPV Master</a> / ENBD</nav>
+        <h1 style="margin: 0; font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 30px; letter-spacing: 1px; text-transform: uppercase">ENBD Cards</h1>
+        <div role="tablist" aria-label="ENBD CPV Masters" style="display: flex; gap: 4px; margin-top: 12px; padding: 4px; background: #ffffff; border-radius: 999px; width: fit-content">
+          <sc-for list="{{ masters }}" as="m" hint-placeholder-count="3">
+            <button role="tab" type="button" aria-selected="{{ m.sel }}" onClick="{{ m.pick }}" style="height: 32px; padding: 0 16px; border-radius: 999px; border: 0; background: {{ m.bg }}; color: {{ m.fg }}; font: 500 13px Jost, Arial, sans-serif; cursor: pointer; transition: all .12s">{{ m.label }}</button>
+          </sc-for>
+        </div>
+        <p style="margin: 8px 0 0; font-size: 13px; color: #5f6470">Signed in as a user with ENBD and RAK. Masked fields stay hidden here in ENBD; this user can view them in RAK only.</p>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 1px solid #8e95a3; border-radius: 999px; background: #ffffff; flex: 0 1 380px; color: #5f6470">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input aria-label="Search cases" placeholder="Search by name, mobile, application ref, agent…" style="border: 0; outline: none; font: inherit; font-size: 14px; width: 100%; color: #333333; background: transparent">
+      </label>
+    </header>
+
+    <div role="group" aria-label="Filter by status" style="display: flex; flex-wrap: wrap; gap: 8px">
+      <sc-for list="{{ chips }}" as="c" hint-placeholder-count="7">
+        <button type="button" aria-pressed="{{ c.pressed }}" onClick="{{ c.pick }}" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid {{ c.border }}; background: {{ c.bg }}; color: {{ c.fg }}; font: 500 13px Jost, Arial, sans-serif; cursor: pointer; transition: all .12s">{{ c.label }}</button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section class="card" style="flex: 3 1 560px; min-width: 0; background: #ffffff; border-radius: 16px; box-shadow: 0 1px 2px rgba(45,27,78,0.06), 0 4px 16px rgba(45,27,78,0.06); overflow: hidden">
+        <div style="overflow-x: auto">
+        <table class="t" style="font-size: 13px; line-height: 18px; min-width: 640px">
+          <thead><tr>
+            <th scope="col" style="width: 16%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Case</th>
+            <th scope="col" style="width: 24%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Customer</th>
+            <th scope="col" style="width: 16%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Mobile</th>
+            <th scope="col" style="width: 26%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Status</th>
+            <th scope="col" style="width: 18%; background: #f5f7fa; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Updated</th>
+          </tr></thead>
+          <tbody>
+            <sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
+              <tr onClick="{{ r.pick }}" style="background: {{ r.rowBg }}">
+                <td style="font-weight: 600; color: #6e236a">{{ r.id }}</td>
+                <td><div style="font-weight: 600">{{ r.name }}</div><div style="font-size: 12px; color: #5f6470">{{ r.ref }}</div></td>
+                <td>{{ r.mobile }}</td>
+                <td><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: {{ r.sbg }}; color: {{ r.sfg }}; font-size: 12px; font-weight: 600; white-space: nowrap">{{ r.status }}</span></td>
+                <td style="color: #5f6470">{{ r.updated }}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+        </div>
+        <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 0; padding: 32px; text-align: center; color: #5f6470; font-size: 14px">No cases with this status.</p>
+        </sc-if>
+      </section>
+
+      <aside class="card" aria-label="Case detail" style="flex: 2 1 360px; min-width: 0; background: #ffffff; border-radius: 16px; padding: 20px; box-sizing: border-box; box-shadow: 0 1px 2px rgba(45,27,78,0.06), 0 4px 16px rgba(45,27,78,0.06); display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+          <div>
+            <div style="font-size: 12px; color: #5f6470">{{ sel.id }} · {{ sel.ref }}</div>
+            <h2 style="margin: 2px 0 8px; font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 20px; line-height: 26px">{{ sel.name }}</h2>
+            <span style="display: inline-block; padding: 2px 10px; border-radius: 999px; background: {{ sel.sbg }}; color: {{ sel.sfg }}; font-size: 12px; font-weight: 600">{{ sel.status }}</span>
+          </div>
+          <div style="position: relative; flex: none">
+            <button type="button" aria-expanded="{{ histOpenStr }}" onClick="{{ toggleHist }}" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #c9cfda; background: {{ histBtnBg }}; color: #333333; font: 500 13px Jost, Arial, sans-serif; cursor: pointer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg>History
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+            </button>
+            <sc-if value="{{ histOpen }}" hint-placeholder-val="{{ false }}">
+              <div class="drop" style="position: absolute; right: 0; top: 44px; width: 360px; max-height: 420px; overflow-y: auto; background: #ffffff; border-radius: 10px; box-shadow: 0 12px 40px rgba(45,27,78,0.18); padding: 16px; box-sizing: border-box; z-index: 4">
+                <div style="font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470; margin-bottom: 12px">All events on this case</div>
+                <sc-for list="{{ sel.events }}" as="e" hint-placeholder-count="6">
+                  <div style="display: flex; gap: 12px; padding-bottom: 14px">
+                    <div style="display: flex; flex-direction: column; align-items: center; flex: none">
+                      <span style="width: 10px; height: 10px; border-radius: 999px; background: {{ e.dot }}; margin-top: 4px"></span>
+                      <span style="width: 2px; flex: 1; background: #c9cfda; margin-top: 4px"></span>
+                    </div>
+                    <div>
+                      <div style="font-size: 13px; line-height: 18px; font-weight: 600">{{ e.title }}</div>
+                      <div style="font-size: 12px; line-height: 16px; color: #5f6470">{{ e.time }} · {{ e.by }}</div>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+
+        <sc-if value="{{ sel.failed }}" hint-placeholder-val="{{ true }}">
+          <div style="padding: 12px 14px; border-radius: 10px; background: #fde8e6; color: #b42318; font-size: 13px; line-height: 18px"><strong>Failure reason (bot):</strong> {{ sel.reason }}</div>
+        </sc-if>
+
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <sc-for list="{{ sel.fields }}" as="f" hint-placeholder-count="6">
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <label style="font-size: 11px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">{{ f.k }}</label>
+              <input value="{{ f.v }}" readonly="{{ f.ro }}" aria-label="{{ f.k }}" style="height: 36px; border: 1px solid {{ f.border }}; border-radius: 6px; padding: 0 10px; font-family: {{ f.font }}; font-size: 13px; color: #333333; background: {{ f.bg }}">
+            </div>
+          </sc-for>
+        </div>
+
+        <div>
+          <div style="font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470; margin-bottom: 6px">Call transcript</div>
+          <div style="max-height: 120px; overflow-y: auto; padding: 12px; border-radius: 6px; background: #f5f7fa; font-size: 13px; line-height: 19px; white-space: pre-line">{{ sel.transcript }}</div>
+        </div>
+
+        <sc-if value="{{ sel.failed }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid #c9cfda">
+            <label for="cmt" style="font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">What did you fix? <span style="color: #b42318">*</span></label>
+            <textarea id="cmt" rows="2" style="border: 1px solid #8e95a3; border-radius: 6px; padding: 10px 12px; font: inherit; font-size: 13px; resize: vertical">Corrected date of birth from the bank application form.</textarea>
+            <button class="pbtn" type="button" onClick="{{ reinit }}" style="height: 44px; border: 0; border-radius: 999px; background: #6e236a; color: #ffffff; font: 500 15px Jost, Arial, sans-serif; cursor: pointer">Re-initiate call</button>
+            <span style="font-size: 12px; color: #5f6470">The case re-enters the flow: calling hours, retries and the Email CPV fallback apply.</span>
+          </div>
+        </sc-if>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { filter: 'all', sel: 'CPV-10422', hist: false, reinit: false, master: 'Cards' };
+  }
+  renderVals() {
+    const S = {
+      success: ['CPV success', '#e3f4ea', '#1f7a4d'], failed: ['CPV failed — review', '#fdf1dc', '#8a4b05'],
+      retry: ['Call failed — retry 1/2', '#f4e9f3', '#6e236a'], queued: ['Queued', '#e5effb', '#1f5fae'],
+      calling: ['Bot calling', '#e5effb', '#1f5fae'], email: ['Email CPV sent', '#e5effb', '#1f5fae'], tech: ['Tech error', '#fde8e6', '#b42318']
+    };
+    const base = [
+      { id: 'CPV-10422', name: 'Omar H.', ref: 'APP-558210', mobile: '•••••• 4821', st: 'failed', updated: '10:18', reason: 'Date of birth did not match the application.' },
+      { id: 'CPV-10431', name: 'Priya N.', ref: 'APP-558244', mobile: '•••••• 1907', st: 'success', updated: '10:16' },
+      { id: 'CPV-10433', name: 'Khalid A.', ref: 'APP-558250', mobile: '•••••• 6630', st: 'retry', updated: '10:12' },
+      { id: 'CPV-10437', name: 'Maria S.', ref: 'APP-558262', mobile: '•••••• 2214', st: 'calling', updated: '10:11' },
+      { id: 'CPV-10440', name: 'Faisal R.', ref: 'APP-558271', mobile: '•••••• 7745', st: 'email', updated: '10:05' },
+      { id: 'CPV-10441', name: 'Anitha V.', ref: 'APP-558279', mobile: '•••••• 0392', st: 'failed', updated: '09:58', reason: 'Customer did not confirm the card product.' },
+      { id: 'CPV-10445', name: 'Yousef M.', ref: 'APP-558290', mobile: '•••••• 5518', st: 'tech', updated: '09:51' },
+      { id: 'CPV-10448', name: 'Leila T.', ref: 'APP-558301', mobile: '•••••• 8803', st: 'queued', updated: '09:47' }
+    ];
+    const all = base.map((r) => (r.id === 'CPV-10422' && this.state.reinit) ? { ...r, st: 'queued', updated: 'now' } : r);
+    const f = this.state.filter;
+    const match = (r) => f === 'all' || (f === 'progress' ? ['queued', 'calling', 'retry', 'email'].includes(r.st) : r.st === f);
+    const rows = all.filter(match).map((r) => ({ ...r, status: S[r.st][0], sbg: S[r.st][1], sfg: S[r.st][2],
+      rowBg: r.id === this.state.sel ? '#f4e9f3' : 'transparent', pick: () => this.setState({ sel: r.id, hist: false }) }));
+    const chipDefs = [['all', 'All'], ['progress', 'In progress'], ['success', 'Success'], ['failed', 'Manual review'], ['retry', 'Retrying'], ['email', 'Email CPV'], ['tech', 'Tech error']];
+    const chips = chipDefs.map(([k, l]) => { const on = k === f; return { label: l, pressed: on ? 'true' : 'false', bg: on ? '#6e236a' : '#ffffff', fg: on ? '#ffffff' : '#333333', border: on ? '#6e236a' : '#c9cfda', pick: () => this.setState({ filter: k }) }; });
+    const r = all.find((x) => x.id === this.state.sel) || all[0];
+    const events = [
+      { title: 'Case received via API (Power Automate)', time: '09:12', by: 'System', dot: '#8e95a3' },
+      { title: 'DNC check — not on DNC', time: '09:12', by: 'DNC API', dot: '#1f7a4d' },
+      { title: 'Bot call attempt 1 — no answer', time: '09:15', by: 'Voice bot', dot: '#8a4b05' },
+      { title: 'Bot call attempt 2 — connected', time: '10:15', by: 'Voice bot', dot: '#1f5fae' },
+      { title: 'Disposition: verification failed', time: '10:18', by: 'Voice bot', dot: '#b42318' },
+      { title: 'Moved to manual review', time: '10:18', by: 'System', dot: '#8a4b05' }
+    ];
+    if (r.id === 'CPV-10422' && this.state.reinit) {
+      events.push({ title: 'Date of birth edited (old → new value logged)', time: 'now', by: 'QA Manager', dot: '#6e236a' });
+      events.push({ title: 'Call re-initiated — queued for bot', time: 'now', by: 'QA Manager', dot: '#1f5fae' });
+    }
+    const failed = r.st === 'failed';
+    const sel = { ...r, status: S[r.st][0], sbg: S[r.st][1], sfg: S[r.st][2], failed, events: events.slice().reverse(),
+      fields: [{ k: 'Customer Name', v: r.name }, { k: 'Mobile Number · masked', v: r.mobile, m: 1 }, { k: 'Emirates ID · masked', v: '•••• •••• •••• 7215', m: 1 }, { k: 'Date of Birth', v: '12/04/1988' }, { k: 'Product', v: 'Platinum Card' }, { k: 'Monthly Salary', v: '18,500' }].map((f) => { const ro = !!f.m || !failed; return { ...f, ro, border: ro ? '#c9cfda' : '#8e95a3', bg: ro ? '#f5f7fa' : '#ffffff', font: f.m ? "'JetBrains Mono', Consolas, monospace" : 'Inter, Arial, sans-serif' }; }),
+      transcript: 'Bot: Hello, this is a verification call from Credora on behalf of Emirates NBD.\nCustomer: Yes, speaking.\nBot: Could you confirm your date of birth, please?\nCustomer: It is the 21st of April, 1988.\nBot: Thank you. That does not match our records, so a colleague will review your application.' };
+    const masters = ['Cards', 'Personal Loans', 'Auto Loans'].map((l) => { const on = l === this.state.master; return { label: l, sel: on ? 'true' : 'false', bg: on ? '#6e236a' : 'transparent', fg: on ? '#ffffff' : '#333333', pick: () => this.setState({ master: l }) }; });
+    return {
+      masters, chips, rows, empty: rows.length === 0, sel,
+      histOpen: this.state.hist, histOpenStr: this.state.hist ? 'true' : 'false', histBtnBg: this.state.hist ? '#f4e9f3' : '#ffffff',
+      toggleHist: () => this.setState({ hist: !this.state.hist }),
+      readOnly: !failed, inputBorder: failed ? '#8e95a3' : '#c9cfda', inputBg: failed ? '#ffffff' : '#f5f7fa',
+      reinit: () => this.setState({ reinit: true, hist: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

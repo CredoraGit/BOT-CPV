@@ -1,0 +1,569 @@
+# CPV Calling Platform: Version 1 Plan
+
+**Status: v2.2, APPROVED on 16 Dec 2026. Building one step at a time.**
+
+**Source of truth: the Claude Design canvas "CPV platform screens" and the Credora design system** (imported into `design/` on 16 Dec 2026, version `1797403758-e4b2`). If this plan and the design disagree, the design wins, except where section 0.2 says otherwise and you approve it.
+
+- **[D#]** = your decision where the design is silent (section 13)
+- **[A#]** = assumption (section 13)
+- **[R#]** = correction made after checking your v2 plan against the imported design (section 0.2)
+
+---
+
+## 0. What changed
+
+### 0.1 v1 to v2 (your changes)
+
+| Area | v1 plan | v2 (follows the design) |
+|---|---|---|
+| Structure | Process only | Process → several **CPV Masters** (e.g. ENBD → Cards, Personal Loans, Auto Loans) |
+| Case fields | Fixed columns + extra_data | Admin builds the text fields per CPV Master |
+| Masking | Audit log only | Per-field **Mask** flag + per-user, per-process **View masked data** right |
+| Roles | IT / QA / Management | **Admin / User** |
+| QA actions | Edit, re-initiate, close, release, comment | **Edit, mandatory "What did you fix?" comment, Re-initiate call** |
+| Calling hours | Per weekday + calendar | **One time range on selected days** (GST) |
+| Reports | None | **CPV report** with filters, drawer and Excel/CSV export |
+| Dashboard | Today's totals | As designed |
+| Look and feel | Navy + one accent | Credora purple design system |
+| Login | Username | **Email** + password, then MFA |
+
+### 0.2 v2 to v2.1 (corrections from the design check)
+
+**Errors that would have caused wrong behaviour**
+
+| # | Problem found in v2 | Correction |
+|---|---|---|
+| R1 | Verified rate = successes / final cases. With D1, the only final statuses *are* successes, so it would always show 100% | Verified rate = verified / **received**, as the design calculates it |
+| R2 | Submission ID unique across the whole platform. Microsoft Forms numbers responses 1, 2, 3... separately for each form, so two banks' forms would clash and leads would be lost | Unique per **process + CPV Master + submission ID** |
+| R3 | Masked fields encrypted, but the mobile and email were also kept in plain columns | All copies of mobile and email are encrypted. Search uses a protected fingerprint of the number |
+| R4 | Searching encrypted fields is not possible with the planned index | Unmasked fields: partial search. Masked fields, mobile and email: full exact value only |
+| R5 | The call transcript can contain masked values spoken aloud | Masked-field values and long digit sequences are hidden in transcripts and failure reasons for users without View masked data. Values spoken in words cannot be caught reliably |
+| R6 | "Last 4 characters" shows most of a short value (a salary of 18,500) | Values of 8 characters or fewer are hidden completely. Emails show the first letter and the domain, as in the design |
+
+**Shown in the design but missing from v2**
+
+| # | Design | Added to the plan |
+|---|---|---|
+| R7 | Cases screen has a required **"What did you fix?"** box (v2 had removed comments) | Comment restored, kept 90 days, shown in History |
+| R8 | The cases screen has no Save button, only Re-initiate call | Edits, comment and re-initiation are saved **together**, or not at all |
+| R9 | Call status: Connected, No answer, Busy, Not called, Queued, Bot calling | Bot callback must also send the **call outcome**, not just the disposition |
+| R10 | Email status separates **Sent** from **Pending reply** | Sent = vendor accepted it. Pending reply = vendor confirmed delivery. If the vendor cannot confirm delivery, it stays Sent |
+| R11 | The process screen lists several email APIs, with a "reminder" as the second | **One Email CPV API per process and no reminder email [D8].** The Create button is hidden once an API exists |
+| R12 | Placeholders are written `{{Customer Email}}` and `{{case_id}}`, not `{{field:...}}` | Design format used. Saving is refused if a CPV Master of that process lacks the field |
+| R13 | Case list and report show Customer and App ref, but v2 cannot tell which field is which | Field types extended: Text, Mobile, Email, **Customer name**, **Reference** |
+| R14 | Dashboard has an **Export** button | Exports the figures on screen to Excel. Counts only, logged |
+| R15 | Health panel shows "Inbound (Power Automate): last case 12 s ago" | Inbound calls also recorded in `api_call_log` |
+| R16 | CPV Master user view has a live activity ticker and cases-per-hour chart | Added to the screen APIs, limited to assigned processes |
+| R17 | Process list shows "Last call failed" / "Not configured" / "Not set" | Setup status shown. No calls are placed until calling hours are set |
+
+**Where the plan overrides the design**
+
+| # | Design shows | Plan keeps | Why |
+|---|---|---|---|
+| R18 | Keys pasted into the raw request, "encrypted when saved" | `{{secret:NAME}}` filled from `.env` (your D5) | Confirmed by you **[D7]**. The helper text on the screen changes to match |
+| R19 | Retry count up to 5 | Up to 2 | Your limit, and the report has only 3 attempt columns |
+
+---
+
+## 1. Status flow
+
+### 1.1 Status list (11)
+
+| # | Status | Badge on screen | Who or what moves it on |
+|---|---|---|---|
+| 1 | `RECEIVED` | Received | System |
+| 2 | `DNC_CHECK` | Checking DNC | System |
+| 3 | `BOT_CALL_QUEUED` | Queued | System (calling hours, free call slot) |
+| 4 | `BOT_CALL_IN_PROGRESS` | Bot calling | Bot callback or timeout |
+| 5 | `CPV_CALL_FAILED` | Call failed — retry 1/2 | System, when the retry is due |
+| 6 | `EMAIL_CPV_QUEUED` | Email CPV queued | System |
+| 7 | `EMAIL_CPV_SENT` | Email CPV sent | Email callback or timeout |
+| 8 | `MANUAL_REVIEW` | e.g. CPV failed — review (see 1.2) | Person with access to the process |
+| 9 | `TECH_ERROR` | Tech error | Admin |
+| 10 | `CPV_SUCCESS` | CPV success. **Final** | - |
+| 11 | `EMAIL_CPV_SUCCESS` | Email CPV success. **Final** | - |
+
+**[D1]** The design has no "close as failed" or "close as duplicate" action. A case that is never fixed stays in `MANUAL_REVIEW` until the 90-day deletion. *Effect: the "Manual review" count on the dashboard includes cases nobody can fix, so it will not return to zero.*
+
+**How statuses map to the design**
+
+| Design element | Statuses |
+|---|---|
+| Dashboard: Verified | 10, 11 |
+| Dashboard: Bot in progress | 1, 2, 3, 4, 5 |
+| Dashboard: Manual review | 8 |
+| Dashboard: Email CPV | 6, 7 |
+| Dashboard: Tech error | 9 |
+| Cases filter: In progress | 1 to 7 |
+| Cases filter: Success / Manual review / Retrying / Email CPV / Tech error | 10+11 / 8 / 5 / 6+7 / 9 |
+
+### 1.2 Manual review reasons
+
+| Reason | Badge | Fix |
+|---|---|---|
+| CPV failed (with the bot's failure reason) | CPV failed — review | Edit, comment, Re-initiate call |
+| Email CPV failed | Email failed — review | Edit, comment, Re-initiate call |
+| Email: no response / bounced | No email reply / Email bounced — review | Correct the email if needed, comment, Re-initiate call |
+| No email address | No email — review | Add the email, comment, Re-initiate call |
+| Invalid data (e.g. bad mobile number) | Invalid data — review | Correct, comment, Re-initiate call |
+
+QA cannot mark a case as successful by hand. **[A3]**
+
+### 1.3 Flow
+
+```
+Power Automate (process + cpv_master + submission_id + fields)
+      |
+  RECEIVED ---- invalid data ----> MANUAL_REVIEW
+      |
+      |-- DNC check OFF -------------------+
+      |                                    |
+  DNC_CHECK -- DNC = false --------> BOT_CALL_QUEUED <-------------+
+      |                                    |                       |
+      | DNC = true            in hours + slot free + DNC fresh     |
+      |                                    |                       |
+      |                          BOT_CALL_IN_PROGRESS              |
+      |                            |       |       |               |
+      |                        success   failed   not successful   |
+      |                            |       |       |               |
+      |                            |       |       |-- retries left: CPV_CALL_FAILED
+      |                            |       |       |
+      |                            |  MANUAL_REVIEW|
+      |                       CPV_SUCCESS          |-- no retries left
+      v                                            v
+  EMAIL_CPV_QUEUED <-------------------------------+
+      |
+  EMAIL_CPV_SENT --> success: EMAIL_CPV_SUCCESS
+                 --> failed / bounced / no response: MANUAL_REVIEW
+
+  CPV_CALL_FAILED -- retry is due ---> BOT_CALL_QUEUED
+  BOT_CALL_QUEUED -- DNC recheck = true --> EMAIL_CPV_QUEUED
+  EMAIL_CPV_QUEUED -- no email address --> MANUAL_REVIEW
+  MANUAL_REVIEW -- Re-initiate call --> DNC_CHECK (or BOT_CALL_QUEUED if DNC is OFF)
+                   (a DNC = true number therefore goes to Email CPV again)
+  TECH_ERROR -- Admin Re-initiate --> the failed step, or EMAIL_CPV_QUEUED
+                   if the call limit is reached
+  Any external API failure ---------> TECH_ERROR
+```
+
+Any move not shown here is blocked by the system. All status changes go through one function, which also writes the history entry, so a change can never go unlogged.
+
+---
+
+## 2. Rules the system enforces
+
+### 2.1 Before every bot call
+All of these are checked immediately before dialling, every time. If one fails, no call is placed.
+
+1. The case is in `BOT_CALL_QUEUED`.
+2. The process is active, its calling hours are set, and the current GST time is inside them.
+3. If Check DNC is ON, the latest result for **this exact number** is `false` and less than 15 minutes old. Otherwise it is checked again. **[A2]**
+4. The case is within its call limit.
+5. A simultaneous-call slot is free.
+
+A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
+
+### 2.2 Retries
+- Retry count (0 to 2 **[R19]**) and retry gap (at least 5 minutes) are set per process. 1 call + up to 2 retries = **3 calls per round**. **[A5]**
+- Next call = time of failure + retry gap. If that falls outside calling hours, it moves to the next opening time.
+- **Re-initiate call** starts a new round. Maximum re-initiations per case: **3** (`.env` setting, not on screen). **[A6]** One customer could therefore receive up to 12 calls in total.
+- The case screen shows the round number and re-initiations used. The button is disabled with a message when the limit is reached.
+
+### 2.3 No accidental double contact
+- The attempt is saved **before** we contact the bot or email vendor.
+- If the request times out or our server restarts mid-request, we cannot know whether the customer was contacted. The case goes to `TECH_ERROR` and is **not** repeated automatically. **[A9]**
+- When an Admin re-initiates a `TECH_ERROR` case, the confirm step warns: "The customer may already have been contacted."
+- An uncertain call counts towards the limit. A clear refusal by the vendor does not.
+- If the call limit has been reached, re-initiating a `TECH_ERROR` case goes to Email CPV instead of another call.
+
+### 2.4 Callbacks
+
+| Situation | Response | Effect |
+|---|---|---|
+| Valid, first result | 200 | Case moves on |
+| Email "delivered" notice | 200 | Email status becomes Pending reply; case does not move |
+| Unknown attempt ID | 404 | None; logged |
+| Result already received | 409 | None; logged |
+| Wrong or missing key/signature | 401 | None; logged |
+| Invalid format | 422 | None; logged |
+| Unrecognised disposition | 200 | Saved; case goes to `TECH_ERROR` |
+| Late, case still waiting on that attempt's timeout | 200 | Result is used |
+| Late, case has already moved on | 200 | Saved to the history only |
+
+### 2.5 Timeouts and alerts
+- Bot: no callback after 60 minutes -> `TECH_ERROR`. Email: no result after 72 hours -> manual review. Both are `.env` settings. **[A8]**
+- DNC requests are retried automatically 3 times, because repeating them is harmless.
+- IT alerts go by email, grouped so one outage sends one message. They contain case numbers only, never customer data.
+
+### 2.6 Incoming cases
+- Body, as designed: `process`, `cpv_master` and the master's field names at the top level, plus **`submission_id`**, which the design's sample and Copy JSON do not show yet. Those three names are reserved and cannot be used as field names.
+- Field names must match exactly. Unknown fields are rejected; missing fields are accepted and flagged.
+- The same form submission sent twice by Power Automate returns the existing case. "The same" means same process + CPV Master + submission ID. **[R2]** If two forms feed one CPV Master, the flow must add a form prefix to the ID.
+- **[D2]** There is no "possible duplicate" hold. A repeat customer is processed normally.
+- A bad mobile number is accepted and sent to manual review, so the lead is not lost. Requests with no valid process, CPV Master or submission ID are refused.
+- UAE mobiles are normalised: `050 123 4567`, `971501234567` and `00971501234567` all become `+971501234567`.
+
+### 2.7 Fields and masking
+- **Field types [D3, R13]:** every CPV Master has exactly one **Mobile** and one **Customer name**, and at most one **Email** and one **Reference**. Everything else is Text. The case list, report and search use these types.
+- A field with **Mask** ticked shows only the last 4 characters, e.g. `•••••• 4821`. Values of 8 characters or fewer are fully hidden, and emails show as `c••••••@example.com`. **[R6]**
+- Admins always see full values. A User sees them only for processes where **View masked data** is ON.
+- Masking is applied in the API layer to every response: cases, history, transcripts, failure reasons, report drawer and **exports**. **[R5]**
+- The full value is still sent to the DNC, bot and Email CPV APIs.
+- **Only an Admin can change a masked field [D9].** For every User it is read-only, including Users with View masked data, who can see the full value but not edit it. *Effect: if Mobile is masked, a wrong number must be corrected and re-initiated by an Admin. The case shows "Ask an Admin to correct masked fields".*
+- Masked values, mobile and email are encrypted at rest. Changing a Mask tick takes effect on screen at once, and stored values are updated in the background.
+- Removing a field affects new cases only. Existing cases keep their values.
+
+### 2.8 Editing and re-initiating
+- Available only in `MANUAL_REVIEW`. Fields are read-only in every other status. Masked fields can be edited by an Admin only. **[D9]**
+- The "What did you fix?" comment is mandatory. Edits, comment and re-initiation are saved in one step **[R8]**; leaving the page without re-initiating discards the edits.
+- History shows who, when, which field, and old → new value (masked according to rights).
+
+### 2.9 Email CPV API (Process screen)
+- Each process has exactly one Email CPV API. It sends one email per round, with no reminder. **[D8]** If a case is re-initiated and reaches the email step again, that new round sends one new email. The only other exception is an Admin re-initiating an email step that ended in `TECH_ERROR`, after the "may already have been contacted" warning.
+- Placeholders: `{{Customer Email}}` (any CPV Master field), `{{case_id}}`, `{{attempt_id}}` and `{{secret:NAME}}`. **[R12]**
+- Because one request serves every CPV Master in the process, the field names used must exist in all of them. This is checked when saving the process *and* when changing a master.
+- Values are safely escaped, so a customer's name can never break or alter the request.
+- The host must be on the approved list in `.env`. A request that appears to contain a literal key is refused. **[D5, D7]**
+- **Test** uses sample values and the signed-in Admin's own email address, never a real customer.
+
+---
+
+## 3. Technology
+
+| Part | Choice | Why |
+|---|---|---|
+| Backend | Python, FastAPI, SQLAlchemy, Alembic | Your preference, with standard tools for the database |
+| Database | PostgreSQL (JSONB for case field values; text search on unmasked values) | Reliable, strong locking, flexible fields |
+| Queue/scheduler | A jobs table in PostgreSQL + one worker container | No Redis to run. The status change and its next job are saved together |
+| Frontend | React + TypeScript (Vite), Tailwind, Motion | Styled to the design. Charts are custom SVG to match it |
+| Fonts | Jost, Inter, JetBrains Mono, **served from our own server** | The design loads them from Google; hosting them ourselves avoids outside requests |
+| Hosting | Docker Compose on Coolify, Cloudflare Tunnel | As requested |
+
+The volume assumed is 2,000 cases/day and 10 simultaneous calls per process **[A16]**. We will confirm it with a load test in step 14.
+
+**Containers:** `web` (screens, and forwards API traffic), `api`, `worker`, `postgres`, and `mocks` (test environment only).
+
+---
+
+## 4. Database design
+
+Times are stored in UTC and shown in GST (Dubai).
+
+### Users and configuration
+| Table | Main fields |
+|---|---|
+| `users` | full_name, email (login), description, role (ADMIN / USER), password_hash, must_change_password, mfa_secret (encrypted), mfa_enabled, failed_logins, locked_until, is_active |
+| `user_process_access` | user_id, process_id, can_view_masked |
+| `user_sessions` | user_id, token_hash, created_at, last_seen_at, expires_at, ip |
+| `processes` | name, description, is_active, dnc_enabled, retry_count (0–2), retry_gap_minutes, calling_days, calling_from, calling_to |
+| `process_apis` | process_id, name, description, raw_request (encrypted), last_test_at, last_test_status |
+| `cpv_masters` | process_id, name, description, is_active |
+| `cpv_master_fields` | cpv_master_id, field_name, field_type (TEXT / MOBILE / EMAIL / **CUSTOMER_NAME / REFERENCE**), is_masked, sort_order, **is_removed** |
+| `api_clients` | name, key_prefix, key_hash, scope (cases / bot callback / email callback), allowed processes, allowed IPs, is_active, last_used_at |
+
+Settings not shown on screen live in `.env` with safe defaults: max concurrent calls per process, max re-initiations, bot and email timeouts, DNC freshness, DNC limit percentage. **[D4]**
+
+### Cases (deleted after 90 days)
+| Table | Main fields |
+|---|---|
+| `cases` | case_no, process_id, cpv_master_id, submission_id, field_values (JSONB; masked values encrypted), **mobile and email (encrypted) + fingerprints for search, search_text (unmasked values only)**, status, review_reason, failure_reason, failed_step, dnc_status, call_status, disposition, email_status, round_no, calls_in_round, reinitiation_count, next_action_at, version, inserted_at, call_initiated_at, closed_at |
+| `case_events` | case_id, time, from_status, to_status, event_type, reason, triggered_by, details. Drives **History**, the report timeline and the activity ticker |
+| `case_edits` | case_id, user_id, field, old_value, new_value (encrypted), time |
+| **`case_comments`** | case_id, user_id, round_no, comment, time |
+| `dnc_checks` | case_id, mobile fingerprint, result, checked_at |
+| `bot_call_attempts` | case_id, round_no, attempt_no, vendor_call_id, state, **call_outcome**, disposition, failure_reason, requested_at, connected_at, completed_at, duration_sec |
+| `transcripts` | bot_call_attempt_id, content (encrypted) |
+| `email_attempts` | case_id, round_no, email (encrypted), vendor_ref, state, result, reason, requested_at, **delivered_at**, completed_at |
+| `api_call_log` | case_id, api (DNC / bot / email / **inbound**), endpoint, http_status, duration_ms, request and response (customer data masked, secrets removed) |
+
+### System
+| Table | Main fields |
+|---|---|
+| `jobs` | type, case_id, run_at, state, tries, locked_until, last_error |
+| `alerts` | type, process_id, count, first_seen, last_seen, sent_at, resolved_at |
+| `daily_stats` | date, process_id, cpv_master_id, status, reason, dnc_hits, calls, connected, avg_duration, count (no customer data; kept forever) |
+| `audit_log` | time, user or API client, action, entity, entity_id, process_id, field, old_masked, new_masked, ip (kept forever) |
+
+**Protections in the database itself**
+- Unique: process + CPV Master + submission ID; case + round + attempt number; one *accepted* email per case + round; field name per CPV Master; one Email CPV API per process.
+- `version` on each case: if two people act on the same case, the second is told to refresh.
+- The application's database user can only add to and read `audit_log`. Updates and deletes are refused.
+- *Limit:* someone with full administrator access to the database server could still alter it. Restrict that access, and keep off-server backups.
+- The encryption key lives in `.env`. **If it is lost, encrypted data cannot be recovered**, so keep a secure copy apart from the backups.
+
+---
+
+## 5. Audit log and 90-day deletion
+
+| | Case history | Audit log |
+|---|---|---|
+| Edit values | Full old -> new (masked on screen per 2.7) | **Always masked, whether or not the field has Mask ticked** |
+| Comments | Full text | Only that a comment was made (it may contain customer data) |
+| Case views | - | Who, when, case ID |
+| API calls | Masked request and response | Time, endpoint, status, case ID |
+| Exports | - | Who, when, filters used, row count |
+| Logins, config changes, users and rights | - | Who, what, old -> new |
+| Kept | 90 days | Forever |
+
+- Deletion runs nightly and counts from case creation, even if the case is still open. **[A17]** Cases still open at 80 days appear in "Needs attention".
+- Daily totals are saved before deletion, so dashboard ranges older than 90 days use `daily_stats`. The CPV report covers the last 90 days only.
+- Backups run nightly, are encrypted, and are kept for 30 days, so deleted data can remain in a backup for up to 30 more days.
+- Server logs never contain customer data or secrets.
+
+---
+
+## 6. Roles
+
+| Action | Admin | User |
+|---|---|---|
+| Dashboard | All processes | Assigned only |
+| CPV Master user view, cases, history | All | Assigned only |
+| See masked fields in full | Always | Only where View masked data is ON |
+| Edit and Re-initiate cases in `MANUAL_REVIEW` | Yes | Assigned only |
+| Change masked fields | Yes | No, even with View masked data |
+| Re-initiate `TECH_ERROR` cases (one or all) | Yes | No |
+| CPV report and export | All | Assigned only, masking applied |
+| Processes, Email API, CPV Masters, fields | Yes | No (menu items hidden) |
+| Users, rights, temporary passwords, MFA reset | Yes | No |
+
+Permissions are checked on the server for every request. A User opening another process's case gets "not found".
+
+---
+
+## 7. Security
+- Login with email + password, then a 6-digit authenticator code.
+- Passwords: at least 12 characters, hashed with Argon2id.
+- Admin creates users with a **temporary password**, generated securely on the server and shown once. It must be changed at first login and expires after 7 days.
+- Authenticator-app MFA is mandatory, set up at first login. Each code works once.
+- Account locks for 15 minutes after 5 failed logins.
+- Sessions end after 15 minutes idle or 10 hours in total, and immediately when a user is disabled or reset. The dashboard's automatic refresh does not count as activity.
+- MFA reset is by Admin only and is logged. Nobody can reset their own, so **you need at least 2 Admin users**. A server command, also logged, covers emergencies.
+- Vendor keys are in `.env` only (see 2.9). DNC and bot API URLs and keys are backend settings, as the design states.
+- Keys we issue to Power Automate and vendors are shown once and stored only as a hash.
+- Exported files are protected against spreadsheet formula injection.
+- Rate limits on login and on all inbound APIs.
+
+---
+
+## 8. APIs
+
+### We provide (external)
+| Method | Path | Used by |
+|---|---|---|
+| POST | `/api/v1/cases` | Power Automate, header `X-API-Key`. Returns the case number |
+| POST | `/api/v1/callbacks/bot` | Bot vendor: attempt ID, **call outcome**, disposition, failure reason, transcript, duration |
+| POST | `/api/v1/callbacks/email-cpv` | Email vendor: attempt ID, result (or "delivered"), reason |
+| GET | `/health` | Monitoring |
+
+### For the screens (`/api/app/...`, user login required; API keys do not work here)
+Auth and MFA, users and rights, processes and Email API (with test), CPV Masters and fields, cases (list, detail, history, re-initiate with edits), **activity ticker**, dashboard figures **and export**, CPV report (filters, paging, row detail, Excel/CSV export).
+
+---
+
+## 9. Screens (as designed)
+
+| # | Screen | Design file |
+|---|---|---|
+| 1 | Login + MFA code | `Main` |
+| 2 | Sidebar (auto-fold, pin, saved per browser) | `Sidebar` |
+| 3 | Dashboard (list and chart views) | `Dashboard` |
+| 4 | Processes list | `Processes` |
+| 5 | Process edit | `ProcessEdit` |
+| 6 | CPV Masters list (admin, with inbound API card) | `CpvMasters` |
+| 7 | CPV Master edit (field builder, Mask, JSON preview) | `CpvMasterEdit` |
+| 8 | CPV Masters user view | `CpvMastersUser` |
+| 9 | CPV Master cases | `CpvCases` |
+| 10 | Users | `Users` |
+| 11 | Reports: CPV report (DNC / Email "Soon", CDR "Parked") | `Reports` |
+
+`DashboardAnimated` is titled "previous animated version", so it will **not** be built. The "Signed in as a user with ENBD and RAK..." line on the cases screen is treated as a design note, not screen text.
+
+**Design additions needed** (small, in the same style)
+- First-login **change temporary password** and **MFA setup** (QR code + confirm code).
+- Users: **edit**, **disable**, **reset MFA** and **reset password**, with confirm dialogs.
+- Cases: review reason badges, round and re-initiations used, and Admin **Re-initiate** for tech errors with its warning.
+- Cases: **Re-initiate all tech errors** for an Admin, by process and failed API. The confirm step shows how many cases are affected and how many customers may already have been contacted. **[D10]**
+- Field builder: the **field type** dropdown, and `submission_id` in the JSON samples.
+- Email API window: key helper text that matches D7. Create button hidden once an API exists.
+- Cases: the "Ask an Admin to correct masked fields" note.
+- Phone layout for every screen. Only the Dashboard has the top-bar menu today; Reports hides the sidebar with no replacement.
+
+**Dashboard data rules**
+- The process dropdown filters everything on the page; Today / 7 days / 30 days / Custom.
+- Cases are counted by the date they were received. Arrows compare with the previous period of the same length.
+- **Verified rate = verified cases / received cases. [R1]** Today's rate therefore rises through the day as calls finish.
+- DNC hits bar compares with the limit in `.env` (default 5%). Display only. **[A22]**
+- Bot & system health: connect rate (from call outcome), average call duration, attempts per case, retries queued, live calls, API status.
+- Figures refresh every 60 seconds.
+
+**CPV report**
+- Columns: Case ID, Process, Inserted, Call initiated, DNC status, Call status, Disposition, case fields (toggle), Attempt 1/2/3, Email sent, Email status.
+- Case field columns: with one CPV Master selected, all its fields. Otherwise CPV Master, Customer, Mobile, App ref, and fields shared by the masters shown. Exports always include every field.
+- Attempt columns show the **latest round**; the drawer timeline shows every round. **[D6]**
+- Email status Failed covers failed, bounced and no response. The drawer shows which.
+
+**Logo:** the white "Financing Brokers L.L.C." version without the IDMM line, as the design uses on login, sidebar and the phone top bar. The file `Credora Logo_Finance Brokers LLC white (1).svg` is used because its text is converted to shapes. The other SVGs need the Futura font installed and would look wrong without it. The empty margin and purple background are trimmed in step 1; the artwork is unchanged.
+
+**Look and feel:** follow the design and the Credora tokens exactly: purple #6E236A, page background #EBEFF5, Jost (headings) + Inter (text) + JetBrains Mono, pill buttons, chart colours (received #FF1F8F, email #1A5CFF, review #FF7A00, verified #00B86B, bot #9B5CFF, tech #E0193A). Light theme only; the dark colours in the design system are not used in version 1. Animations respect "reduce motion".
+
+---
+
+## 10. Folder structure
+
+```
+cpv-platform/
+├── docker-compose.yml
+├── docker-compose.test.yml      # adds the mock APIs
+├── .env.example                 # names only, no real values
+├── design/                      # imported screens, Credora tokens and logos (reference only)
+├── docs/                        # this plan, API guides, runbook
+├── backend/
+│   ├── Dockerfile
+│   ├── alembic/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── core/                # settings, database, security, masking, encryption
+│   │   ├── models/
+│   │   ├── api/
+│   │   │   ├── public/          # cases, bot callback, email callback
+│   │   │   └── app/             # endpoints for the screens
+│   │   ├── workflow/            # statuses, allowed moves, call rules, calling hours
+│   │   ├── services/            # cases, users, masking, reports, export, audit, alerts, retention
+│   │   ├── integrations/        # dnc, bot, email (raw-request renderer)
+│   │   └── worker/
+│   └── tests/
+├── mocks/                       # fake DNC, bot and email APIs
+└── frontend/
+    ├── Dockerfile
+    ├── public/fonts/
+    └── src/
+        ├── pages/
+        ├── components/          # sidebar, charts, tables, drawers
+        ├── api/
+        └── styles/              # generated from design/ds/credora/tokens.json
+```
+
+---
+
+## 11. Build steps
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | Project skeleton, Docker, database, tests, Credora tokens and sidebar | All containers healthy; sidebar matches the design |
+| 2 | Audit log, masking and encryption helpers | Audit entries can't be changed; masking tests pass |
+| 3 | Login, temp password change, MFA setup, lockout, roles, users and rights | Admin and User log in with correct access |
+| 4 | Processes, Email API (raw request + test), CPV Masters, field builder | Admin sets up the 6 processes and 7 masters in the design without code |
+| 5 | Inbound case API, validation, API clients (created by server command) | A test submission creates a case under the right master |
+| 6 | Mock DNC, bot and email APIs | Every outcome can be triggered on demand |
+| 7 | Workflow engine, job queue, DNC and bot calls | A case goes from received to success |
+| 8 | Bot callback, retries, calling-hours queue | Retries stop at the limit and never run outside hours |
+| 9 | Email CPV, result callback, fallback | DNC and final-retry cases finish by email |
+| 10 | Tech errors, alerts, Admin re-initiate (single and all) | An outage raises one alert, and cases recover |
+| 11 | CPV Master user view, cases screen, history, edit, comment, re-initiate | QA fixes and re-initiates a case; masking matches rights |
+| 12 | Dashboard, export, daily totals | Figures match the case data for every filter |
+| 13 | CPV report and export | Report matches cases; exports are masked and audit-logged |
+| 14 | 90-day deletion, backups, load and security tests | A restore from backup is proven |
+| 15 | Coolify deployment, Power Automate connection | Full flow works on the test site using mocks |
+| 16 | Connect real DNC, bot and email APIs, one by one | Each is tested on internal numbers, then one bank pilots |
+
+AAFAQ is in your original brief but not in the design. It can be added later on screen, with no code.
+
+### Mock APIs
+The last digits of the test mobile number choose the result: DNC = true, verification success, verification failed, not successful (no answer / busy), success on the second call, no callback, duplicate callback, late callback, API error and API timeout. Waiting times can be shortened so a full retry cycle runs in seconds.
+
+### Tests that must always pass
+- No call when DNC is true, unknown or out of date.
+- No call outside hours, on unselected days, or beyond the limit, including when several jobs run at once.
+- A server restart during a call request never causes a second call.
+- A User can never reach another process's data.
+- A masked field is never returned in full to a User without View masked data, including in exports, history, transcripts and search.
+- The same submission number from two different forms creates two cases.
+- Secrets and customer data never appear in logs or the audit log.
+
+---
+
+## 12. What I need from you
+
+**Before step 1**
+- Nothing further. The logos are received and saved in `design/logos/`.
+
+**Before step 4**
+- Field list for each CPV Master (from the Microsoft Forms), which fields are masked, and which is the name, mobile, email and reference
+
+**Before steps 10 and 15**
+- Email server (SMTP) details for alerts, and the IT recipients
+- A domain name for the platform, and a test domain
+- Confirmation that your Power Automate licence includes the HTTP action (normally Premium)
+
+**Before step 16, from each vendor**
+
+| API | Needed |
+|---|---|
+| All three | Test and live URLs, authentication method, sample success and error responses, timeouts, rate limits, IP allow-listing, shared or per bank |
+| DNC | Number format, exact true/false field, meaning of "not found", how long a result stays valid |
+| Bot call | Required fields, agent/script ID per bank, whether it accepts and returns our attempt ID, whether it blocks repeat requests, confirmation that its own redialling is off, all dispositions, **call outcomes (connected / no answer / busy)**, call duration |
+| Email CPV | Required fields, template per bank, link expiry, **confirmation that its own reminders are off, whether it reports delivery**, all outcomes |
+| Callbacks | Whether they can send our API key or a signature, and whether they resend if we are offline |
+
+**From your compliance team**
+- Permitted calling hours and days
+- Approval for customer data passing through Cloudflare, Microsoft Forms/Power Automate, and the bot and email vendors
+- Approval of the 90-day rule, including 30-day backups
+- Whether 5% is the right DNC limit figure
+
+---
+
+## 13. Decisions and assumptions
+
+### Your decisions
+| # | Decision |
+|---|---|
+| D1 | No close-as-failed / close-as-duplicate; unfixed cases stay in manual review until deletion |
+| D2 | No possible-duplicate hold; only exact re-sends are de-duplicated (scope corrected by R2) |
+| D3 | Field builder marks one field as Mobile and optionally one as Email (extended by R13) |
+| D4 | Settings not on screen live in `.env` |
+| D5 | Email raw request takes keys from `.env` through `{{secret:NAME}}`; approved hosts only (field format changed by R12) |
+| D6 | Report attempt columns show the latest round |
+| D7 | Vendor keys stay in `.env`; they are never typed on screen |
+| D8 | One verification email per round; no reminder email |
+| D9 | Masked fields are read-only for all Users; only an Admin can change them |
+| D10 | Admin has "Re-initiate all tech errors", by process and failed API |
+
+### Assumptions
+| # | Assumption |
+|---|---|
+| A1 | Full edit values are kept 90 days; the permanent audit log has masked values only |
+| A2 | DNC is rechecked before every call. A result under 15 minutes old for the same number is reused |
+| A3 | QA cannot mark a case successful by hand |
+| A4 | Compliance accepts Cloudflare and vendor data handling |
+| A5 | 1 call + 2 retries = 3 calls per round |
+| A6 | Re-initiating resets retries, with a maximum of 3 re-initiations (up to 12 calls per customer) |
+| A8 | Timeouts: bot 60 minutes, email 72 hours |
+| A9 | Email alerts to IT; bot and email requests are not repeated automatically after a timeout |
+| A10 | No email address -> manual review |
+| A11 | Emails are sent at any hour |
+| A13 | GST, one calling time range on the selected days per process |
+| A15 | Email outcomes: success, failed, no response, bounced |
+| A16 | Up to 2,000 cases/day and 10 simultaneous calls per process |
+| A17 | 90 days counts from case creation, even if the case is open |
+| A19 | Sales agents have no login and are not notified |
+| A20 | English screens; Arabic transcripts shown right-to-left |
+| A21 | No call recordings, transcript only |
+| A22 | DNC limit bar is display only, default 5% |
+
+### Open points
+None. All questions are answered.
+
+---
+
+## 14. Not in version 1
+- Management (totals-only) role
+- Holiday and Ramadan calendar, different hours per weekday. *For a public holiday, an Admin must untick that day and tick it again afterwards.*
+- Close as failed / duplicate
+- API clients screen (keys created by a logged server command)
+- Audit log and API call log screens (data is captured; viewed by IT on the server)
+- DNC report and Email verification report ("Soon"); CDR report (parked)
+- Dark theme
+- Sending results to other systems, transcript AI scoring, advanced analytics
+
+**Project location:** build in `C:\Projects\cpv-platform`, not OneDrive, so `.env` secrets do not sync to the cloud.

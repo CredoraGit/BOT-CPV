@@ -1,0 +1,42 @@
+/* Generated from design/ds/credora/tokens.json by "npm run tokens". Do not edit. */
+@theme static {
+  --color-surface-page: #ebeff5;
+  --color-surface-card: #ffffff;
+  --color-surface-sunken: #f5f7fa;
+  --color-line: #c9cfda;
+  --color-line-strong: #8e95a3;
+  --color-ink: #333333;
+  --color-ink-muted: #5f6470;
+  --color-brand: #6e236a;
+  --color-brand-hover: #5a1c57;
+  --color-brand-soft: #f4e9f3;
+  --color-on-brand: #ffffff;
+  --color-secondary: #8b5fbf;
+  --color-accent: #a47fd4;
+  --color-deep: #2d1b4e;
+  --color-sidebar: #6e236a;
+  --color-sidebar-active: #8a3584;
+  --color-on-sidebar: #ffffff;
+  --color-on-sidebar-muted: #e6cfe3;
+  --color-focus: #8b5fbf;
+  --color-success: #1f7a4d;
+  --color-success-soft: #e3f4ea;
+  --color-danger: #b42318;
+  --color-danger-soft: #fde8e6;
+  --color-warning: #8a4b05;
+  --color-warning-soft: #fdf1dc;
+  --color-info: #1f5fae;
+  --color-info-soft: #e5effb;
+  --font-display: Jost, Futura, "Trebuchet MS", Arial, sans-serif;
+  --font-text: Inter, system-ui, "Segoe UI", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(45,27,78,0.06), 0 4px 16px rgba(45,27,78,0.06);
+  --shadow-overlay: 0 12px 40px rgba(45,27,78,0.18);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+}

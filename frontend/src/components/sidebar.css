@@ -1,0 +1,135 @@
+/* Follows design/Sidebar.dc.html: folded to 72px, opens to 240px on hover, focus or pin. */
+.sidebar-space {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex: none;
+  width: 72px;
+  height: 100vh;
+  transition: width 0.25s ease-out;
+}
+.sidebar-space.is-pinned {
+  width: 240px;
+}
+.sidebar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 72px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 16px;
+  background: var(--color-sidebar);
+  color: var(--color-on-sidebar-muted);
+  transition:
+    width 0.25s ease-out,
+    box-shadow 0.25s ease-out;
+}
+.sidebar .txt {
+  opacity: 0;
+  white-space: nowrap;
+  transition: opacity 0.12s;
+}
+.sidebar .logo {
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition:
+    width 0.25s ease-out,
+    opacity 0.15s;
+}
+.sidebar .fold-only {
+  display: flex;
+}
+.sidebar:is(:hover, :focus-within, .is-open) {
+  width: 240px;
+}
+.sidebar:is(:hover, :focus-within):not(.is-open) {
+  box-shadow: 12px 0 40px rgba(45, 27, 78, 0.28);
+}
+.sidebar:is(:hover, :focus-within, .is-open) .txt {
+  opacity: 1;
+  transition: opacity 0.2s 0.1s;
+}
+.sidebar:is(:hover, :focus-within, .is-open) .logo {
+  width: 132px;
+  opacity: 1;
+}
+.sidebar:is(:hover, :focus-within, .is-open) .fold-only {
+  display: none;
+}
+.sidebar :focus-visible {
+  outline-color: #fff;
+  outline-offset: -2px;
+}
+
+.nav-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-on-sidebar-muted);
+  transition:
+    background 0.12s ease-out,
+    color 0.12s ease-out;
+}
+.nav-item:hover,
+.nav-item[aria-current='page'] {
+  background: var(--color-sidebar-active);
+  color: var(--color-on-sidebar);
+}
+.nav-item[aria-current='page'] {
+  font-weight: 600;
+}
+
+.round-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.round-button:hover,
+.round-button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.phone-bar {
+  display: none;
+}
+.phone-menu {
+  width: 240px;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  background: var(--color-sidebar);
+}
+.phone-menu::backdrop {
+  background: rgba(45, 27, 78, 0.45);
+}
+@media (max-width: 760px) {
+  .sidebar-space {
+    display: none;
+  }
+  .phone-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--color-sidebar);
+    border-radius: 0 0 16px 16px;
+  }
+}

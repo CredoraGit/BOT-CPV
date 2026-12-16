@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in — Credora CPV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6e236a}a:hover{color:#5a1c57}
+.fade{animation:fade .32s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.btn{transition:background .12s ease-out,transform .12s ease-out}.btn:hover{background:#5a1c57 !important}.btn:active{transform:scale(.98)}
+input:focus{outline:2px solid #8b5fbf;outline-offset:2px}
+.lane{position:absolute;top:44%;left:0;animation:flowX 11s linear infinite}
+.bob{animation:flowY 2.8s ease-in-out infinite alternate}
+.tilt{animation:tilt .6s ease-in-out infinite alternate}
+@keyframes flowX{from{transform:translateX(-220px)}to{transform:translateX(1700px)}}
+@keyframes flowY{from{transform:translateY(-150px)}to{transform:translateY(150px)}}
+@keyframes tilt{from{transform:rotate(-12deg) translateY(-6px)}to{transform:rotate(10deg) translateY(6px)}}
+.lunge{animation:lunge .55s ease-in-out infinite alternate}
+@keyframes lunge{from{transform:translateX(-10px) rotate(4deg)}to{transform:translateX(34px) rotate(10deg)}}
+.armU,.armL{transform-box:fill-box;transform-origin:left center;animation:grabU .32s ease-in-out infinite alternate}
+.armL{animation-name:grabL;animation-delay:-.16s}
+@keyframes grabU{from{transform:rotate(-22deg)}to{transform:rotate(8deg)}}
+@keyframes grabL{from{transform:rotate(22deg)}to{transform:rotate(-8deg)}}
+.blink{animation:blink 3.2s infinite;transform-origin:center}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.drift{animation:drift 18s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(0,0)}to{transform:translate(40px,-30px)}}
+@media (prefers-reduced-motion: reduce){.lane,.bob,.tilt,.blink,.drift,.lunge,.armU,.armL{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; overflow: hidden; background: #6e236a; font-family: Inter, system-ui, 'Segoe UI', Arial, sans-serif; color: #333333">
+
+  <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none">
+    <div class="drift" style="position: absolute; left: 58%; top: 10%; width: 220px; height: 56px; border-radius: 999px; background: #8a3584"></div>
+    <div class="drift" style="position: absolute; left: 80%; top: 78%; width: 140px; height: 56px; border-radius: 999px; background: #5a1c57; animation-delay: -6s"></div>
+    <div class="drift" style="position: absolute; left: 36%; top: 84%; width: 56px; height: 56px; border-radius: 999px; background: #8a3584; animation-delay: -11s"></div>
+    <div class="drift" style="position: absolute; left: 88%; top: 18%; width: 24px; height: 24px; border-radius: 999px; background: #a47fd4; animation-delay: -3s"></div>
+
+    <div class="lane" style="animation-delay: -1.12s"><div class="bob" style="animation-delay: -1.12s"><div style="width: 10px; height: 10px; border-radius: 999px; background: #e6cfe3; opacity: .7; margin: 38px 0 0 -26px"></div></div></div>
+    <div class="lane" style="animation-delay: -1.04s"><div class="bob" style="animation-delay: -1.04s"><div style="width: 7px; height: 7px; border-radius: 999px; background: #e6cfe3; opacity: .5; margin: 40px 0 0 -26px"></div></div></div>
+    <div class="lane" style="animation-delay: -0.96s"><div class="bob" style="animation-delay: -0.96s"><div style="width: 5px; height: 5px; border-radius: 999px; background: #e6cfe3; opacity: .35; margin: 41px 0 0 -26px"></div></div></div>
+
+    <div class="lane" style="animation-delay: -1.2s"><div class="bob" style="animation-delay: -1.2s"><div class="tilt">
+      <div style="width: 136px; height: 86px; border-radius: 12px; background: #f4e9f3; box-shadow: 0 12px 30px rgba(45,27,78,.35); position: relative; overflow: hidden">
+        <div style="position: absolute; left: 0; right: 0; top: 54px; height: 10px; background: #a47fd4"></div>
+        <div style="position: absolute; left: 14px; top: 18px; width: 26px; height: 20px; border-radius: 4px; background: #d29bd0"></div>
+        <svg style="position: absolute; right: 12px; top: 14px" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6e236a" stroke-width="2"><path d="M8 7a7 7 0 0 1 0 10M12 5a10 10 0 0 1 0 14M16 3a13 13 0 0 1 0 18"></path></svg>
+        <div style="position: absolute; left: 14px; bottom: 8px; font: 600 9px Jost, Arial, sans-serif; letter-spacing: 1.5px; color: #6e236a">•••• 4821</div>
+      </div>
+    </div></div></div>
+
+    <div class="lane"><div class="bob"><div class="lunge" style="display: flex; align-items: center; margin: -14px 0 0 24px">
+      <svg width="132" height="104" viewBox="0 0 132 104">
+        <line x1="44" y1="16" x2="40" y2="5" stroke="#f4e9f3" stroke-width="3" stroke-linecap="round"></line>
+        <circle cx="39" cy="4" r="4" fill="#a47fd4"></circle>
+        <g class="armU"><path d="M70 34 L104 20" stroke="#ffffff" stroke-width="7" stroke-linecap="round" fill="none"></path><path d="M104 20 l10 -8 M104 20 l12 2" stroke="#d29bd0" stroke-width="5" stroke-linecap="round"></path></g>
+        <g class="armL"><path d="M70 62 L104 78" stroke="#ffffff" stroke-width="7" stroke-linecap="round" fill="none"></path><path d="M104 78 l12 -2 M104 78 l10 8" stroke="#d29bd0" stroke-width="5" stroke-linecap="round"></path></g>
+        <rect x="12" y="16" width="64" height="50" rx="18" fill="#ffffff"></rect>
+        <rect x="20" y="26" width="48" height="26" rx="13" fill="#2d1b4e"></rect>
+        <path d="M28 30 L42 35 M60 30 L48 35" stroke="#d29bd0" stroke-width="3" stroke-linecap="round"></path>
+        <g class="blink"><rect x="30" y="37" width="10" height="8" rx="4" fill="#d29bd0"></rect><rect x="50" y="37" width="10" height="8" rx="4" fill="#d29bd0"></rect></g>
+        <rect x="24" y="68" width="40" height="22" rx="11" fill="#f4e9f3"></rect>
+        <circle cx="44" cy="79" r="4" fill="#6e236a"></circle>
+      </svg>
+    </div></div></div>
+  </div>
+
+  <div style="position: relative; z-index: 1; min-height: 900px; box-sizing: border-box; padding: 40px 64px; display: flex; flex-direction: column; gap: 24px">
+    <img src="/_blob/1c69cbccf7384fb3d6f23c7962ae0ff3" alt="Credora Financing Brokers L.L.C." style="width: 180px; height: auto; display: block">
+
+    <div style="flex: 1; display: flex; align-items: center; justify-content: {{ justify }}">
+      <div style="width: 100%; max-width: 420px; background: #ffffff; border-radius: 16px; box-shadow: 0 12px 40px rgba(45,27,78,0.28); padding: 40px; box-sizing: border-box">
+        <sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+          <div class="fade" style="display: flex; flex-direction: column; gap: 20px">
+            <div>
+              <h1 style="margin: 0 0 6px; font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 30px; letter-spacing: 1px; text-transform: uppercase; color: #333333">Sign in</h1>
+              <p style="margin: 0; font-size: 14px; line-height: 20px; color: #5f6470">Use the email and password your IT admin gave you.</p>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="email" style="font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: #5f6470">Email</label>
+              <input id="email" type="email" value="qa.manager@credorafinance.com" style="height: 44px; border: 1px solid #8e95a3; border-radius: 6px; padding: 0 14px; font: inherit; font-size: 14px; color: #333333">
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="pw" style="font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: #5f6470">Password</label>
+              <input id="pw" type="password" value="password123" style="height: 44px; border: 1px solid #8e95a3; border-radius: 6px; padding: 0 14px; font: inherit; font-size: 14px; color: #333333">
+            </div>
+            <button class="btn" type="button" onClick="{{ toMfa }}" style="height: 44px; border: 0; border-radius: 999px; background: #6e236a; color: #ffffff; font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 15px; cursor: pointer">Continue</button>
+            <div style="display: flex; gap: 10px; align-items: flex-start; background: #e5effb; color: #1f5fae; border-radius: 10px; padding: 12px 14px; font-size: 12px; line-height: 16px">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
+              <span>First sign-in with a temporary password? You'll set a new password and link an authenticator app next.</span>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ isMfa }}" hint-placeholder-val="{{ false }}">
+          <div class="fade" style="display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center">
+            <div style="width: 52px; height: 52px; border-radius: 999px; background: #f4e9f3; color: #6e236a; display: flex; align-items: center; justify-content: center">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+            </div>
+            <div>
+              <h1 style="margin: 0 0 6px; font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 30px; letter-spacing: 1px; text-transform: uppercase; color: #333333">Verify it's you</h1>
+              <p style="margin: 0; font-size: 14px; line-height: 20px; color: #5f6470">Enter the 6-digit code from your authenticator app.</p>
+            </div>
+            <div style="display: flex; gap: 8px; width: 100%" role="group" aria-label="6-digit code">
+              <input aria-label="Digit 1" maxlength="1" value="4" style="width: 100%; min-width: 0; height: 52px; text-align: center; border: 1px solid #8e95a3; border-radius: 6px; font-family: Jost, Arial, sans-serif; font-size: 22px; color: #333333">
+              <input aria-label="Digit 2" maxlength="1" value="8" style="width: 100%; min-width: 0; height: 52px; text-align: center; border: 1px solid #8e95a3; border-radius: 6px; font-family: Jost, Arial, sans-serif; font-size: 22px; color: #333333">
+              <input aria-label="Digit 3" maxlength="1" value="2" style="width: 100%; min-width: 0; height: 52px; text-align: center; border: 1px solid #8e95a3; border-radius: 6px; font-family: Jost, Arial, sans-serif; font-size: 22px; color: #333333">
+              <input aria-label="Digit 4" maxlength="1" value="" style="width: 100%; min-width: 0; height: 52px; text-align: center; border: 2px solid #6e236a; border-radius: 6px; font-family: Jost, Arial, sans-serif; font-size: 22px; color: #333333">
+              <input aria-label="Digit 5" maxlength="1" value="" style="width: 100%; min-width: 0; height: 52px; text-align: center; border: 1px solid #8e95a3; border-radius: 6px; font-family: Jost, Arial, sans-serif; font-size: 22px; color: #333333">
+              <input aria-label="Digit 6" maxlength="1" value="" style="width: 100%; min-width: 0; height: 52px; text-align: center; border: 1px solid #8e95a3; border-radius: 6px; font-family: Jost, Arial, sans-serif; font-size: 22px; color: #333333">
+            </div>
+            <a class="btn" href="Dashboard.dc.html" style="width: 100%; height: 44px; border-radius: 999px; background: #6e236a; color: #ffffff; font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 15px; display: flex; align-items: center; justify-content: center; text-decoration: none">Verify and sign in</a>
+            <button type="button" onClick="{{ back }}" style="border: 0; background: none; color: #6e236a; font: inherit; font-size: 14px; cursor: pointer; padding: 4px">Back to sign in</button>
+            <p style="margin: 0; font-size: 12px; line-height: 16px; color: #5f6470">Lost your device? Ask IT to reset your MFA. Every reset is logged.</p>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: flex-end">
+      <div style="font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 28px; line-height: 32px; letter-spacing: 1px; text-transform: uppercase; color: #ffffff">Automated CPV platform</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { step: 'login' }; }
+  renderVals() {
+    const mfa = this.state.step === 'mfa';
+    return {
+      isLogin: !mfa, isMfa: mfa,
+      justify: mfa ? 'center' : 'flex-start',
+      toMfa: () => this.setState({ step: 'mfa' }),
+      back: () => this.setState({ step: 'login' })
+    };
+  }
+}
+</script>
+</body>
+</html>

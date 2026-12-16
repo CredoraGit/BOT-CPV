@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reports — CPV report — Credora CPV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6e236a}a:hover{color:#5a1c57}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#5f6470}
+.sel{height:34px;border:1px solid #dfe3ea;border-radius:999px;padding:0 12px;font:500 12px Inter,Arial,sans-serif;color:#333333;background:#ffffff;cursor:pointer}
+.rt{border-collapse:separate;border-spacing:0;overflow:clip;font-size:12px;line-height:17px}
+.rt th,.rt td{padding:10px 12px;border-bottom:1px solid #eef0f4;text-align:left;white-space:nowrap;vertical-align:top}
+.rt thead th{position:sticky;top:0;background:#f7f8fb;z-index:1}
+.rt .stick{position:sticky;left:0;background:#ffffff;z-index:2;border-right:1px solid #e6e9ef}
+.rt thead .stick{background:#f7f8fb;z-index:3}
+.rt tbody tr{cursor:pointer;transition:background .12s}.rt tbody tr:hover td,.rt tbody tr:hover th{background:#faf6fa}
+.grp{border-left:2px solid #e6e9ef}
+.hidecase .cc{display:none}
+.drawer{animation:slide .28s ease-out both}@keyframes slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@media (max-width: 760px){.side{display:none !important}.mainp{padding:16px !important}.drawer{width:100% !important}}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1060px; background: #ebeff5; font-family: Inter, system-ui, 'Segoe UI', Arial, sans-serif; color: #333333; position: relative">
+  <div class="side" style="flex: 0 0 auto; position: relative; z-index: 20; display: flex"><dc-import name="Sidebar" active="reports" is-admin="{{ true }}" hint-size="72px,1060px"></dc-import></div>
+  <main class="mainp" style="flex: 999 1 560px; min-width: 0; padding: 24px 28px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+    <header style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+      <h1 style="margin: 0; font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 30px; letter-spacing: 2px; text-transform: uppercase">Reports</h1>
+      <div style="position: relative; display: flex; gap: 8px">
+        <button type="button" onClick="{{ toggleExport }}" aria-expanded="{{ exportOpenStr }}" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: #6e236a; color: #ffffff; font: 500 13px Jost, Arial, sans-serif; cursor: pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Export ▾</button>
+        <sc-if value="{{ exportOpen }}" hint-placeholder-val="{{ false }}">
+          <div role="menu" style="position: absolute; right: 0; top: 42px; width: 210px; background: #ffffff; border: 1px solid #dfe3ea; border-radius: 12px; box-shadow: 0 12px 40px rgba(45,27,78,.14); padding: 6px; z-index: 6">
+            <button role="menuitem" type="button" onClick="{{ toggleExport }}" style="display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; border-radius: 8px; background: none; font: 500 13px Inter, Arial, sans-serif; color: #333333; cursor: pointer">Excel (.xlsx)</button>
+            <button role="menuitem" type="button" onClick="{{ toggleExport }}" style="display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; border-radius: 8px; background: none; font: 500 13px Inter, Arial, sans-serif; color: #333333; cursor: pointer">CSV (.csv)</button>
+            <div style="padding: 6px 12px 4px; font-size: 11px; color: #5f6470">Exports every filtered row with all case fields. Masked fields stay masked. The export is logged.</div>
+          </div>
+        </sc-if>
+      </div>
+    </header>
+
+    <div role="tablist" aria-label="Report type" style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #dfe3ea">
+      <button role="tab" type="button" aria-selected="true" style="height: 38px; padding: 0 14px; border: 0; border-bottom: 2px solid #6e236a; background: none; color: #6e236a; font: 500 14px Jost, Arial, sans-serif; margin-bottom: -1px">CPV report</button>
+      <button role="tab" type="button" aria-selected="false" aria-disabled="true" style="height: 38px; padding: 0 14px; border: 0; background: none; color: #8e95a3; font: 500 14px Jost, Arial, sans-serif; cursor: not-allowed">DNC report <span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #f5f7fa; margin-left: 4px">Soon</span></button>
+      <button role="tab" type="button" aria-selected="false" aria-disabled="true" style="height: 38px; padding: 0 14px; border: 0; background: none; color: #8e95a3; font: 500 14px Jost, Arial, sans-serif; cursor: not-allowed">Email verification report <span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #f5f7fa; margin-left: 4px">Soon</span></button>
+      <button role="tab" type="button" aria-selected="false" aria-disabled="true" style="height: 38px; padding: 0 14px; border: 0; background: none; color: #8e95a3; font: 500 14px Jost, Arial, sans-serif; cursor: not-allowed">CDR report <span style="font-size: 10px; padding: 1px 7px; border-radius: 999px; background: #f5f7fa; margin-left: 4px">Parked</span></button>
+    </div>
+
+    <section aria-label="Filters" style="background: #ffffff; border: 1px solid #dfe3ea; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+        <label style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border: 1px solid #8e95a3; border-radius: 999px; flex: 1 1 240px; max-width: 320px; color: #5f6470">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          <input aria-label="Search report" placeholder="Case ID, app ref, name, mobile…" value="{{ q }}" onChange="{{ setQ }}" style="border: 0; outline: none; font: inherit; font-size: 13px; width: 100%; color: #333333; background: transparent">
+        </label>
+        <select class="sel" aria-label="Process" value="{{ v_proc }}" onChange="{{ fProc }}"><option value="">All processes</option><option>ENBD</option><option>CBD</option><option>FAB</option><option>RAK</option><option>DIB</option></select>
+        <select class="sel" aria-label="CPV Master" value="{{ v_master }}" onChange="{{ fMaster }}"><option value="">All CPV Masters</option><option>ENBD Cards</option><option>ENBD Personal Loans</option><option>ENBD Auto Loans</option><option>CBD Personal Loans</option><option>FAB Cards</option><option>RAK Cards</option><option>DIB Auto Finance</option></select>
+        <div role="group" aria-label="Inserted date" style="display: flex; gap: 2px; padding: 3px; background: #ffffff; border: 1px solid #dfe3ea; border-radius: 999px">
+          <sc-for list="{{ ranges }}" as="r" hint-placeholder-count="4"><button type="button" aria-pressed="{{ r.pressed }}" onClick="{{ r.pick }}" style="height: 26px; padding: 0 12px; border-radius: 999px; border: 0; background: {{ r.bg }}; color: {{ r.fg }}; font: 500 12px Jost, Arial, sans-serif; cursor: pointer">{{ r.label }}</button></sc-for>
+        </div>
+        <button type="button" onClick="{{ reset }}" style="height: 34px; padding: 0 12px; border: 0; background: none; color: #6e236a; font: 600 12px Inter, Arial, sans-serif; cursor: pointer">Reset</button>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+        <span class="lbl" style="margin-right: 2px">Filter by</span>
+        <select class="sel" aria-label="DNC status" value="{{ v_dnc }}" onChange="{{ fDnc }}"><option value="">DNC: any</option><option>Clear</option><option>DNC hit</option><option>Check off</option></select>
+        <select class="sel" aria-label="Call status" value="{{ v_call }}" onChange="{{ fCall }}"><option value="">Call status: any</option><option>Connected</option><option>No answer</option><option>Busy</option><option>Not called</option><option>Queued</option><option>Bot calling</option></select>
+        <select class="sel" aria-label="Disposition" value="{{ v_dispo }}" onChange="{{ fDispo }}"><option value="">Disposition: any</option><option>Verification success</option><option>Verification failed</option><option>Call not successful</option><option>Tech error</option></select>
+        <select class="sel" aria-label="Email verification status" value="{{ v_email }}" onChange="{{ fEmail }}"><option value="">Email: any</option><option>Not sent</option><option>Sent</option><option>Verified</option><option>Pending reply</option><option>Failed</option></select>
+        <span style="margin-left: auto; font-size: 12px; color: #5f6470">Inserted · {{ rangeLabel }}</span>
+      </div>
+    </section>
+
+    <section aria-label="Summary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); background: #ffffff; border: 1px solid #dfe3ea; border-radius: 18px; overflow: hidden">
+      <sc-for list="{{ summary }}" as="s" hint-placeholder-count="6">
+        <div style="padding: 14px 18px; border-right: 1px solid #eef0f4; display: flex; flex-direction: column; gap: 4px">
+          <span class="lbl" style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 999px; background: {{ s.c }}; box-shadow: 0 0 6px {{ s.c }}"></span>{{ s.l }}</span>
+          <span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 22px; line-height: 26px">{{ s.v }}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section aria-label="CPV report" style="background: #ffffff; border: 1px solid #dfe3ea; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column">
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #e6e9ef">
+        <div style="font-size: 13px"><strong>{{ countLabel }}</strong> <span style="color: #5f6470">· click a row for the full case and timeline · scroll sideways for all columns</span></div>
+        <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #333333; cursor: pointer"><input type="checkbox" checked="{{ showCase }}" onChange="{{ toggleCase }}" style="accent-color: #6e236a">Show case detail columns</label>
+      </div>
+      <div style="overflow: auto; max-height: 560px">
+        <table class="rt {{ caseCls }}" style="min-width: 100%">
+          <thead><tr>
+            <th scope="col" class="stick lbl" style="width: 9%">Case ID</th>
+            <th scope="col" class="lbl" style="width: 6%">Process</th>
+            <th scope="col" class="lbl" style="width: 7%">Inserted</th>
+            <th scope="col" class="lbl" style="width: 7%">Call initiated</th>
+            <th scope="col" class="lbl" style="width: 6%">DNC status</th>
+            <th scope="col" class="lbl" style="width: 6%">Call status</th>
+            <th scope="col" class="lbl" style="width: 8%">Disposition</th>
+              <th scope="col" class="lbl grp cc" style="width: 6%">CPV Master</th>
+              <th scope="col" class="lbl cc" style="width: 6%">Customer</th>
+              <th scope="col" class="lbl cc" style="width: 6%">Mobile</th>
+              <th scope="col" class="lbl cc" style="width: 5%">App ref</th>
+              <th scope="col" class="lbl cc" style="width: 5%">Product</th>
+              <th scope="col" class="lbl cc" style="width: 4%">Agent</th>
+            <th scope="col" class="lbl grp" style="width: 7%">Attempt 1</th>
+            <th scope="col" class="lbl" style="width: 7%">Attempt 2</th>
+            <th scope="col" class="lbl" style="width: 7%">Attempt 3</th>
+            <th scope="col" class="lbl grp" style="width: 7%">Email sent</th>
+            <th scope="col" class="lbl" style="width: 6%">Email status</th>
+          </tr></thead>
+          <tbody>
+            <sc-for list="{{ rows }}" as="r" hint-placeholder-count="12">
+              <tr onClick="{{ r.open }}">
+                <th scope="row" class="stick" style="font-weight: 600; color: #6e236a">{{ r.id }}</th>
+                <td style="font-weight: 600">{{ r.proc }}</td>
+                <td>{{ r.ins }}</td>
+                <td>{{ r.init }}</td>
+                <td><span style="display: inline-block; padding: 1px 9px; border-radius: 999px; background: {{ r.dncBg }}; color: {{ r.dncFg }}; font-weight: 600; font-size: 11px">{{ r.dnc }}</span></td>
+                <td>{{ r.call }}</td>
+                <td><span style="display: inline-block; padding: 1px 9px; border-radius: 999px; background: {{ r.dBg }}; color: {{ r.dFg }}; font-weight: 600; font-size: 11px">{{ r.dispo }}</span></td>
+                  <td class="grp cc">{{ r.master }}</td>
+                  <td class="cc">{{ r.name }}</td>
+                  <td class="cc" style="font-family: 'JetBrains Mono', Consolas, monospace">{{ r.mobile }}</td>
+                  <td class="cc">{{ r.ref }}</td>
+                  <td class="cc">{{ r.product }}</td>
+                  <td class="cc">{{ r.agent }}</td>
+                <td class="grp"><div>{{ r.a1t }}</div><div style="font-size: 11px; color: #5f6470">{{ r.a1o }}</div></td>
+                <td><div>{{ r.a2t }}</div><div style="font-size: 11px; color: #5f6470">{{ r.a2o }}</div></td>
+                <td><div>{{ r.a3t }}</div><div style="font-size: 11px; color: #5f6470">{{ r.a3o }}</div></td>
+                <td class="grp">{{ r.emailSent }}</td>
+                <td><span style="display: inline-block; padding: 1px 9px; border-radius: 999px; background: {{ r.eBg }}; color: {{ r.eFg }}; font-weight: 600; font-size: 11px">{{ r.email }}</span></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+        <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 32px; text-align: center; color: #5f6470; font-size: 13px">No cases match these filters.</p></sc-if>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 18px; border-top: 1px solid #e6e9ef; font-size: 12px; color: #5f6470">
+        <span>Showing 1–{{ shown }} of {{ totalLabel }}</span>
+        <div style="display: flex; gap: 4px">
+          <button type="button" aria-label="Previous page" style="width: 30px; height: 30px; border-radius: 999px; border: 1px solid #dfe3ea; background: #ffffff; color: #8e95a3">‹</button>
+          <button type="button" aria-current="page" style="width: 30px; height: 30px; border-radius: 999px; border: 0; background: #6e236a; color: #ffffff; font-weight: 600">1</button>
+          <button type="button" style="width: 30px; height: 30px; border-radius: 999px; border: 1px solid #dfe3ea; background: #ffffff; color: #333333">2</button>
+          <button type="button" style="width: 30px; height: 30px; border-radius: 999px; border: 1px solid #dfe3ea; background: #ffffff; color: #333333">3</button>
+          <button type="button" aria-label="Next page" style="width: 30px; height: 30px; border-radius: 999px; border: 1px solid #dfe3ea; background: #ffffff; color: #333333">›</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <sc-if value="{{ drawerOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(45,27,78,.25); z-index: 8" onClick="{{ close }}"></div>
+    <aside class="drawer" aria-label="Case detail" style="position: absolute; top: 0; right: 0; bottom: 0; width: 440px; background: #ffffff; box-shadow: -12px 0 40px rgba(45,27,78,.18); z-index: 9; padding: 24px; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start">
+        <div><div style="font-size: 12px; color: #5f6470">{{ d.proc }} · {{ d.master }}</div><h2 style="margin: 2px 0 0; font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 20px">{{ d.id }}</h2></div>
+        <button type="button" aria-label="Close" onClick="{{ close }}" style="border: 0; background: none; color: #5f6470; cursor: pointer; padding: 6px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+        <span style="padding: 2px 10px; border-radius: 999px; background: {{ d.dncBg }}; color: {{ d.dncFg }}; font-size: 11px; font-weight: 600">DNC: {{ d.dnc }}</span>
+        <span style="padding: 2px 10px; border-radius: 999px; background: {{ d.dBg }}; color: {{ d.dFg }}; font-size: 11px; font-weight: 600">{{ d.dispo }}</span>
+        <span style="padding: 2px 10px; border-radius: 999px; background: {{ d.eBg }}; color: {{ d.eFg }}; font-size: 11px; font-weight: 600">Email: {{ d.email }}</span>
+      </div>
+      <div>
+        <div class="lbl" style="margin-bottom: 8px">All case fields</div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #eef0f4; border-radius: 12px; overflow: hidden">
+          <sc-for list="{{ d.fields }}" as="f" hint-placeholder-count="10">
+            <div style="padding: 8px 12px; border-bottom: 1px solid #eef0f4"><div style="font-size: 10px; color: #5f6470; text-transform: uppercase; letter-spacing: .5px">{{ f.k }}</div><div style="font-size: 13px; font-family: {{ f.font }}">{{ f.v }}</div></div>
+          </sc-for>
+        </div>
+      </div>
+      <div>
+        <div class="lbl" style="margin-bottom: 8px">Timeline</div>
+        <sc-for list="{{ d.timeline }}" as="e" hint-placeholder-count="6">
+          <div style="display: flex; gap: 12px; padding-bottom: 12px">
+            <div style="display: flex; flex-direction: column; align-items: center; flex: none"><span style="width: 9px; height: 9px; border-radius: 999px; background: {{ e.c }}; margin-top: 4px; box-shadow: 0 0 6px {{ e.c }}"></span><span style="width: 2px; flex: 1; background: #e6e9ef; margin-top: 4px"></span></div>
+            <div><div style="font-size: 13px; font-weight: 500">{{ e.t }}</div><div style="font-size: 11px; color: #5f6470">{{ e.when }}</div></div>
+          </div>
+        </sc-for>
+      </div>
+      <a href="CpvCases.dc.html" style="align-self: flex-start; font: 600 13px Jost, Arial, sans-serif; text-decoration: none">Open in CPV Master →</a>
+    </aside>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { range: 'today', q: '', proc: '', master: '', dnc: '', call: '', dispo: '', email: '', showCase: true, sel: null, exportOpen: false };
+  }
+  renderVals() {
+    const st = this.state;
+    const D = '—';
+    const RAW = [
+      ['CPV-10422', 'ENBD', 'ENBD Cards', '09:12', '09:15', 'Clear', 'Connected', 'Verification failed', ['09:15', 'No answer'], ['10:15', 'Connected'], null, null, 'Not sent', 'Omar H.', '4821', 'APP-558210', 'Platinum Card', 'AG-0457'],
+      ['CPV-10431', 'ENBD', 'ENBD Cards', '09:20', '09:21', 'Clear', 'Connected', 'Verification success', ['09:21', 'Connected'], null, null, null, 'Not sent', 'Priya N.', '1907', 'APP-558244', 'Titanium Card', 'AG-0412'],
+      ['CPV-10433', 'ENBD', 'ENBD Personal Loans', '09:31', '09:33', 'Clear', 'No answer', 'Call not successful', ['09:33', 'No answer'], ['10:33', 'No answer'], ['11:33', 'Scheduled'], null, 'Not sent', 'Khalid A.', '6630', 'APP-558250', 'Personal Loan', 'AG-0388'],
+      ['CPV-10440', 'ENBD', 'ENBD Auto Loans', '09:40', D, 'DNC hit', 'Not called', D, null, null, null, '09:41', 'Pending reply', 'Faisal R.', '7745', 'APP-558271', 'Auto Loan', 'AG-0501'],
+      ['CPV-20118', 'RAK', 'RAK Cards', '09:44', D, 'DNC hit', 'Not called', D, null, null, null, '09:44', 'Verified', 'Sara K.', '3390', 'APP-771023', 'RAK Red Card', 'AG-0610'],
+      ['CPV-20121', 'RAK', 'RAK Cards', '09:52', '09:53', 'Clear', 'Connected', 'Verification success', ['09:53', 'Connected'], null, null, null, 'Not sent', 'Ahmed B.', '5521', 'APP-771030', 'RAK World Card', 'AG-0615'],
+      ['CPV-30552', 'CBD', 'CBD Personal Loans', '10:02', '10:03', 'Clear', 'Busy', 'Call not successful', ['10:03', 'Busy'], ['11:03', 'Busy'], ['12:03', 'No answer'], '12:04', 'Verified', 'Neha P.', '2208', 'APP-330981', 'Personal Loan', 'AG-0702'],
+      ['CPV-30560', 'CBD', 'CBD Personal Loans', '10:10', '10:11', 'Clear', 'Connected', 'Verification success', ['10:11', 'Connected'], null, null, null, 'Not sent', 'Rashid M.', '9014', 'APP-330994', 'Personal Loan', 'AG-0705'],
+      ['CPV-50077', 'FAB', 'FAB Cards', '10:15', '10:16', 'Check off', 'No answer', 'Tech error', ['10:16', 'No answer'], ['11:16', 'No answer'], ['12:16', 'No answer'], '12:17', 'Failed', 'Joseph T.', '6612', 'APP-905512', 'FAB Cashback Card', 'AG-0811'],
+      ['CPV-50081', 'FAB', 'FAB Cards', '10:22', '10:22', 'Check off', 'Connected', 'Verification success', ['10:22', 'Connected'], null, null, null, 'Not sent', 'Huda S.', '4478', 'APP-905530', 'FAB Rewards Card', 'AG-0814'],
+      ['CPV-40210', 'DIB', 'DIB Auto Finance', '10:30', '10:31', 'Clear', 'No answer', 'Call not successful', ['10:31', 'No answer'], ['11:31', 'Scheduled'], null, null, 'Not sent', 'Vikram J.', '8836', 'APP-440120', 'Auto Finance', 'AG-0920'],
+      ['CPV-40215', 'DIB', 'DIB Auto Finance', '10:41', '10:42', 'Clear', 'Bot calling', D, ['10:42', 'In progress'], null, null, null, 'Not sent', 'Layla F.', '1173', 'APP-440133', 'Auto Finance', 'AG-0923'],
+      ['CPV-10448', 'ENBD', 'ENBD Cards', '13 Dec 18:47', '09:02', 'Clear', 'Connected', 'Verification success', ['09:02', 'Connected'], null, null, null, 'Not sent', 'Leila T.', '8803', 'APP-558301', 'Platinum Card', 'AG-0457'],
+      ['CPV-10452', 'ENBD', 'ENBD Personal Loans', '10:55', D, 'Clear', 'Queued', D, null, null, null, null, 'Not sent', 'Imran Q.', '2740', 'APP-558320', 'Personal Loan', 'AG-0390']
+    ];
+    const DNCC = { Clear: ['#e3f4ea', '#1f7a4d'], 'DNC hit': ['#e5effb', '#1f5fae'], 'Check off': ['#f5f7fa', '#5f6470'] };
+    const DISP = { 'Verification success': ['#e3f4ea', '#1f7a4d'], 'Verification failed': ['#fdf1dc', '#8a4b05'], 'Call not successful': ['#f4e9f3', '#6e236a'], 'Tech error': ['#fde8e6', '#b42318'], [D]: ['#f5f7fa', '#5f6470'] };
+    const EM = { 'Not sent': ['#f5f7fa', '#5f6470'], Sent: ['#e5effb', '#1f5fae'], Verified: ['#e3f4ea', '#1f7a4d'], 'Pending reply': ['#fdf1dc', '#8a4b05'], Failed: ['#fde8e6', '#b42318'] };
+    const day = (t) => (t === D || /Dec/.test(t)) ? t : '14 Dec ' + t;
+    const all = RAW.map((x) => {
+      const [id, proc, master, ins, init, dnc, call, dispo, a1, a2, a3, es, email, name, m4, ref, product, agent] = x;
+      const at = (a) => a ? ['14 Dec ' + a[0], a[1]] : [D, ''];
+      const [a1t, a1o] = at(a1), [a2t, a2o] = at(a2), [a3t, a3o] = at(a3);
+      return { id, proc, master, ins: day(ins), init: day(init), dnc, call, dispo, a1t, a1o, a2t, a2o, a3t, a3o, emailSent: es ? '14 Dec ' + es : D, email, name, mobile: '•••••• ' + m4, ref, product, agent,
+        dncBg: DNCC[dnc][0], dncFg: DNCC[dnc][1], dBg: DISP[dispo][0], dFg: DISP[dispo][1], eBg: EM[email][0], eFg: EM[email][1], raw: x };
+    });
+    const q = (st.q || '').toLowerCase();
+    const rows = all.filter((r) => (!st.proc || r.proc === st.proc) && (!st.master || r.master === st.master) && (!st.dnc || r.dnc === st.dnc) && (!st.call || r.call === st.call) && (!st.dispo || r.dispo === st.dispo) && (!st.email || r.email === st.email)
+      && (!q || [r.id, r.ref, r.name, r.mobile, r.proc, r.master].join(' ').toLowerCase().includes(q)))
+      .map((r) => ({ ...r, open: () => this.setState({ sel: r.id }) }));
+    const mult = { today: 1, '7d': 6.4, '30d': 27.1, custom: 12.8 }[st.range];
+    const scale = (n) => Math.round(n * mult * 1284 / 14).toLocaleString('en-US');
+    const cnt = (f) => rows.filter(f).length;
+    const summary = [
+      { l: 'Cases', v: scale(rows.length), c: '#ff1f8f' },
+      { l: 'Verified', v: scale(cnt((r) => r.dispo === 'Verification success')), c: '#00b86b' },
+      { l: 'Failed — review', v: scale(cnt((r) => r.dispo === 'Verification failed')), c: '#ff7a00' },
+      { l: 'Call not successful', v: scale(cnt((r) => r.dispo === 'Call not successful')), c: '#9b5cff' },
+      { l: 'DNC hits', v: scale(cnt((r) => r.dnc === 'DNC hit')), c: '#1a5cff' },
+      { l: 'Email verified', v: scale(cnt((r) => r.email === 'Verified')), c: '#00b86b' },
+      { l: 'Tech errors', v: scale(cnt((r) => r.dispo === 'Tech error')), c: '#e0193a' }
+    ];
+    const rangeNames = { today: 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days', custom: '1 – 14 Dec 2026' };
+    const ranges = [['today', 'Today'], ['7d', '7 days'], ['30d', '30 days'], ['custom', 'Custom']].map(([k, label]) => { const on = st.range === k; return { label, pressed: on ? 'true' : 'false', bg: on ? '#6e236a' : 'transparent', fg: on ? '#ffffff' : '#333333', pick: () => this.setState({ range: k }) }; });
+    const s = all.find((r) => r.id === st.sel);
+    let d = {};
+    if (s) {
+      const x = s.raw, tl = [{ t: 'Case inserted via API (Power Automate)', when: s.ins, c: '#8e95a3' }];
+      if (s.dnc === 'DNC hit') tl.push({ t: 'DNC check — on DNC list', when: s.ins, c: '#1a5cff' });
+      else if (s.dnc === 'Clear') tl.push({ t: 'DNC check — clear', when: s.ins, c: '#00b86b' });
+      else tl.push({ t: 'DNC check skipped (check off for process)', when: s.ins, c: '#8e95a3' });
+      if (s.init !== D) tl.push({ t: 'Bot call initiated', when: s.init, c: '#9b5cff' });
+      [[x[8], 1], [x[9], 2], [x[10], 3]].forEach(([a, i]) => { if (a) tl.push({ t: 'Attempt ' + i + ' — ' + a[1], when: '14 Dec ' + a[0], c: a[1] === 'Connected' ? '#00b86b' : '#ff7a00' }); });
+      if (s.dispo !== D) tl.push({ t: 'Disposition: ' + s.dispo, when: s.a3t !== D ? s.a3t : (s.a2t !== D ? s.a2t : s.a1t), c: DISP[s.dispo][1] });
+      if (s.emailSent !== D) tl.push({ t: 'Email verification sent', when: s.emailSent, c: '#1a5cff' });
+      if (s.email !== 'Not sent' && s.email !== 'Sent') tl.push({ t: 'Email verification: ' + s.email, when: s.emailSent, c: EM[s.email][1] });
+      const mono = "'JetBrains Mono', Consolas, monospace", sans = 'Inter, Arial, sans-serif';
+      d = { ...s, timeline: tl.reverse(), fields: [['Customer Name', s.name], ['Mobile Number', s.mobile, 1], ['Customer Email', 'c••••••@example.com', 1], ['Emirates ID', '•••• •••• •••• 7215', 1], ['Application Ref', s.ref], ['Product', s.product], ['Monthly Salary', '18,500'], ['Agent Code', s.agent], ['Team Leader', 'TL — Cards 2'], ['Source', 'Microsoft Forms']].map(([k, v, m]) => ({ k, v, font: m ? mono : sans })) };
+    }
+    return {
+      v_proc: st.proc, v_master: st.master, v_dnc: st.dnc, v_call: st.call, v_dispo: st.dispo, v_email: st.email,
+      q: st.q, setQ: (e) => this.setState({ q: e.target.value }),
+      fProc: (e) => this.setState({ proc: e.target.value }), fMaster: (e) => this.setState({ master: e.target.value }),
+      fDnc: (e) => this.setState({ dnc: e.target.value }), fCall: (e) => this.setState({ call: e.target.value }),
+      fDispo: (e) => this.setState({ dispo: e.target.value }), fEmail: (e) => this.setState({ email: e.target.value }),
+      reset: () => this.setState({ q: '', proc: '', master: '', dnc: '', call: '', dispo: '', email: '', range: 'today' }),
+      ranges, rangeLabel: rangeNames[st.range], summary, rows, empty: rows.length === 0,
+      countLabel: scale(rows.length) + ' cases', shown: Math.min(rows.length, 50), totalLabel: scale(rows.length),
+      showCase: st.showCase, caseCls: st.showCase ? '' : 'hidecase', toggleCase: () => this.setState({ showCase: !st.showCase }),
+      exportOpen: st.exportOpen, exportOpenStr: st.exportOpen ? 'true' : 'false', toggleExport: () => this.setState({ exportOpen: !st.exportOpen }),
+      drawerOpen: !!s, d, close: () => this.setState({ sel: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

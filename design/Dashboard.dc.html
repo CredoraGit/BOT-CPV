@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard — Credora CPV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#6e236a}a:hover{color:#5a1c57}
+.cell{padding:22px 24px;box-sizing:border-box;min-width:0;animation:rise .4s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#5f6470}
+.num{font-family:Jost,Arial,sans-serif;font-weight:500;font-size:26px;line-height:30px;color:#333333}
+.h2{margin:0;font-family:Jost,Arial,sans-serif;font-weight:500;font-size:17px;line-height:24px;color:#333333}
+.draw{stroke-dasharray:3000;animation:draw 1.4s ease-out both}
+@keyframes draw{from{stroke-dashoffset:3000}to{stroke-dashoffset:0}}
+.pulse{animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,184,107,.6)}100%{box-shadow:0 0 0 10px rgba(0,184,107,0)}}
+.ring{animation:ring 1.6s ease-out infinite}
+@keyframes ring{0%{transform:scale(1);opacity:.9}100%{transform:scale(3);opacity:0}}
+.prow{transition:background .15s}.prow:hover{background:#f7f8fb}
+.att{transition:transform .2s}.att:hover{transform:translateX(-3px)}
+.card{transition:border-color .2s,box-shadow .2s}.card:hover{border-color:#6e236a !important}
+@media (max-width: 1104px){.aside{max-width:none !important;flex-basis:100% !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}}
+@media (max-width: 760px){.side{display:none !important}.mbar{display:flex !important}.mainp{padding:16px !important}.custpop{right:0 !important;left:0;width:auto !important}}
+@media (max-width: 640px){.trio{grid-template-columns:1fr !important;gap:14px}.trio>div{padding:0 0 14px !important;border-left:0 !important;border-bottom:1px solid #e6e9ef}.trio>div:last-child{border-bottom:0;padding-bottom:0 !important}.crow{grid-template-columns:minmax(0,1fr) auto !important;row-gap:8px !important}.barcol{grid-column:1 / -1;grid-row:2}.trendrow{flex-wrap:wrap}.trendrow>div:last-child{flex-basis:100% !important;border-left:0 !important;padding-left:0 !important;border-top:1px solid #e6e9ef;padding-top:10px}.quad{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.apirow{grid-template-columns:10px minmax(0,1fr) 54px !important}.apiticks{display:none !important}.cell{padding:18px 16px !important}}
+@media (prefers-reduced-motion: reduce){.cell,.draw,.pulse,.ring{animation:none}}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1040px; background: #ebeff5; font-family: Inter, system-ui, 'Segoe UI', Arial, sans-serif; color: #333333">
+  <div class="side" style="flex: 0 0 auto; position: relative; z-index: 20; display: flex"><dc-import name="Sidebar" active="dashboard" is-admin="{{ true }}" hint-size="72px,1040px"></dc-import></div>
+  <main class="mainp" style="flex: 999 1 560px; min-width: 0; padding: 24px 28px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+    <div class="mbar" style="display: none; align-items: center; justify-content: space-between; margin: -16px -16px 0; padding: 12px 16px; background: #6e236a; border-radius: 0 0 16px 16px">
+      <img src="/_blob/1c69cbccf7384fb3d6f23c7962ae0ff3" alt="Credora Financing Brokers L.L.C." style="width: 110px; height: auto; display: block">
+      <button type="button" aria-label="Open menu" style="width: 40px; height: 40px; border: 0; border-radius: 999px; background: rgba(255,255,255,.14); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
+    </div>
+    <header style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; position: relative; z-index: 3">
+      <div style="display: flex; align-items: center; gap: 14px">
+        <h1 style="margin: 0; font-family: Jost, Futura, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 30px; letter-spacing: 2px; text-transform: uppercase">Dashboard</h1>
+        <span style="display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 10px; border-radius: 999px; background: #e3f4ea; color: #1f7a4d; font: 600 11px Jost, Arial, sans-serif; letter-spacing: 1.5px"><span class="pulse" style="width: 7px; height: 7px; border-radius: 999px; background: #00b86b"></span>LIVE</span>
+        <span style="font-size: 12px; color: #5f6470">Updated 1 min ago</span>
+      </div>
+      <div style="position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+        <label for="gproc" style="position: absolute; left: -9999px">Process</label>
+        <select id="gproc" onChange="{{ pickProc }}" style="height: 36px; min-width: 170px; border: 1px solid #6e236a; border-radius: 999px; padding: 0 14px; font: 500 13px Jost, Arial, sans-serif; color: #6e236a; background: #ffffff; cursor: pointer">
+          <option value="All">All processes</option><option>ENBD</option><option>CBD</option><option>FAB</option><option>RAK</option><option>DIB</option>
+        </select>
+        <div role="group" aria-label="Date range" style="display: flex; gap: 2px; padding: 3px; background: #ffffff; border: 1px solid #dfe3ea; border-radius: 999px">
+          <sc-for list="{{ ranges }}" as="r" hint-placeholder-count="4">
+            <button type="button" aria-pressed="{{ r.pressed }}" onClick="{{ r.pick }}" style="height: 30px; padding: 0 14px; border-radius: 999px; border: 0; background: {{ r.bg }}; color: {{ r.fg }}; font: 500 13px Jost, Arial, sans-serif; cursor: pointer; transition: all .15s">{{ r.label }}</button>
+          </sc-for>
+        </div>
+        <button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: #6e236a; color: #ffffff; font: 500 13px Jost, Arial, sans-serif; cursor: pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Export</button>
+        <sc-if value="{{ customOpen }}" hint-placeholder-val="{{ false }}">
+          <div class="custpop" role="dialog" aria-label="Custom date range" style="position: absolute; right: 100px; top: 46px; width: 300px; background: #ffffff; border: 1px solid #dfe3ea; border-radius: 14px; box-shadow: 0 12px 40px rgba(45,27,78,.14); padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+              <label class="lbl" style="display: flex; flex-direction: column; gap: 4px">From<input type="date" value="2026-12-01" style="height: 36px; border: 1px solid #8e95a3; border-radius: 6px; padding: 0 8px; font: 400 13px Inter, Arial, sans-serif; color: #333333"></label>
+              <label class="lbl" style="display: flex; flex-direction: column; gap: 4px">To<input type="date" value="2026-12-14" style="height: 36px; border: 1px solid #8e95a3; border-radius: 6px; padding: 0 8px; font: 400 13px Inter, Arial, sans-serif; color: #333333"></label>
+            </div>
+            <button type="button" onClick="{{ applyCustom }}" style="height: 38px; border: 0; border-radius: 999px; background: #6e236a; color: #ffffff; font: 500 14px Jost, Arial, sans-serif; cursor: pointer">Apply range</button>
+          </div>
+        </sc-if>
+      </div>
+    </header>
+
+    <div class="dash-row" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+
+      <div style="flex: 999 1 560px; min-width: 0; background: #ffffff; border: 1px solid #dfe3ea; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column">
+        <section class="cell" aria-labelledby="v-h" style="border-bottom: 1px solid #e6e9ef; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 id="v-h" class="h2">Verification</h2><span style="font-size: 12px; color: #5f6470">{{ scopeLabel }} · {{ rangeLabel }}</span></div>
+          <div class="trio" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+            <div style="padding-right: 18px; display: flex; flex-direction: column; gap: 6px">
+              <span class="lbl">Received</span>
+              <span><span class="num">{{ kRecv }}</span> <span style="font-size: 12px; color: #1f7a4d; font-weight: 600">↗ 6%</span></span>
+              <svg viewBox="0 0 120 34" preserveAspectRatio="none" width="100%" height="34" aria-hidden="true"><path d="{{ sparkArea }}" fill="rgba(255,31,143,.1)"></path><path class="draw" d="{{ sparkLine }}" fill="none" stroke="#ff1f8f" stroke-width="2" vector-effect="non-scaling-stroke" style="filter: drop-shadow(0 0 3px rgba(255,31,143,.6))"></path></svg>
+            </div>
+            <div style="padding: 0 18px; border-left: 1px solid #e6e9ef; display: flex; flex-direction: column; gap: 6px">
+              <span class="lbl">Verified rate</span>
+              <span><span class="num">{{ kRate }}</span> <span style="font-size: 12px; color: #1f7a4d; font-weight: 600">↗ 3%</span></span>
+              <div aria-hidden="true" style="display: flex; align-items: flex-end; gap: 3px; height: 34px">
+                <sc-for list="{{ rateBars }}" as="b" hint-placeholder-count="8"><span style="flex: 1; height: {{ b.h }}; background: {{ b.c }}; border-radius: 2px 2px 0 0; box-shadow: 0 0 6px {{ b.glow }}"></span></sc-for>
+              </div>
+            </div>
+            <div style="padding-left: 18px; border-left: 1px solid #e6e9ef; display: flex; flex-direction: column; gap: 6px">
+              <span class="lbl">DNC hits</span>
+              <span><span class="num">{{ kDnc }}</span> <span style="font-size: 12px; color: #5f6470">{{ dncSub }}</span></span>
+              <div aria-hidden="true" style="position: relative; height: 34px; display: flex; align-items: center">
+                <div style="width: 100%; height: 6px; border-radius: 999px; background: #e6e9ef; overflow: hidden"><div style="width: {{ dncW }}; height: 100%; border-radius: 999px; background: #1a5cff; box-shadow: 0 0 8px rgba(26,92,255,.6); transition: width .5s"></div></div>
+                <span style="position: absolute; left: 50%; top: 6px; bottom: 6px; width: 2px; background: #333333"></span>
+                <span style="position: absolute; left: 50%; top: -6px; transform: translateX(-50%); font-size: 10px; color: #5f6470">5% limit</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="cell" aria-labelledby="e-h" style="border-bottom: 1px solid #e6e9ef; display: flex; flex-direction: column; gap: 16px">
+          <h2 id="e-h" class="h2">Outcomes &amp; exceptions</h2>
+          <div class="trio" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+            <div style="padding-right: 18px; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Manual review</span><span class="num">{{ kRev }}</span></div>
+            <div style="padding: 0 18px; border-left: 1px solid #e6e9ef; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Email CPV</span><span class="num">{{ kEmail }}</span></div>
+            <div style="padding-left: 18px; border-left: 1px solid #e6e9ef; display: flex; flex-direction: column; gap: 6px"><span class="lbl">Tech errors</span><span class="num">{{ kTech }}</span></div>
+          </div>
+          <div>
+            <div style="display: flex; gap: 2px; height: 10px" role="img" aria-label="{{ outAria }}">
+              <sc-for list="{{ outSegs }}" as="o" hint-placeholder-count="5"><span style="flex: {{ o.n }} 1 0; min-width: 3px; background: {{ o.c }}; border-radius: {{ o.r }}; box-shadow: 0 0 8px {{ o.glow }}; transition: flex .5s"></span></sc-for>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: #5f6470">
+              <sc-for list="{{ outSegs }}" as="o" hint-placeholder-count="5"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 2px; background: {{ o.c }}"></span>{{ o.label }} <strong style="color: #333333">{{ o.pct }}</strong></span></sc-for>
+            </div>
+          </div>
+        </section>
+
+        <section class="cell" aria-labelledby="p-h" style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2 id="p-h" class="h2">{{ listTitle }}</h2>
+            <div style="display: flex; align-items: center; gap: 10px"><span style="font-size: 12px; color: #5f6470">{{ viewHint }}</span>
+              <label for="cview" style="position: absolute; left: -9999px">View</label>
+              <select id="cview" onChange="{{ pickView }}" style="height: 30px; border: 1px solid #dfe3ea; border-radius: 999px; padding: 0 10px; font: 500 12px Inter, Arial, sans-serif; color: #333333; background: #ffffff; cursor: pointer"><option value="list">List view</option><option value="chart">Chart view</option></select>
+            </div></div>
+          <div role="tablist" style="display: flex; gap: 4px; border-bottom: 1px solid #e6e9ef">
+            <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="4">
+              <button role="tab" type="button" aria-selected="{{ tb.sel }}" onClick="{{ tb.pick }}" style="height: 34px; padding: 0 12px; border: 0; border-bottom: 2px solid {{ tb.line }}; background: none; color: {{ tb.fg }}; font: 500 13px Jost, Arial, sans-serif; cursor: pointer; margin-bottom: -1px">{{ tb.label }}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{ isList }}" hint-placeholder-val="{{ true }}">
+          <sc-for list="{{ rows }}" as="p" hint-placeholder-count="5">
+            <a class="prow crow" href="CpvCases.dc.html" style="display: grid; grid-template-columns: 130px minmax(0, 1fr) 96px; gap: 14px; align-items: center; padding: 10px 8px; border-radius: 10px; text-decoration: none; color: #333333">
+              <span><span style="display: block; font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 15px; letter-spacing: .5px">{{ p.name }}</span><span style="font-size: 11px; color: #5f6470">{{ p.total }}</span></span>
+              <span class="barcol" style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+                <span style="display: flex; gap: 2px; height: 8px; width: {{ p.width }}; transition: width .5s ease-out">
+                  <sc-for list="{{ p.segs }}" as="g" hint-placeholder-count="5"><span style="flex: {{ g.n }} 1 0; min-width: 3px; background: {{ g.c }}; opacity: {{ g.op }}; border-radius: {{ g.r }}; box-shadow: 0 0 8px {{ g.glow }}; transform: {{ g.sy }}; transition: transform .25s ease-out, box-shadow .2s"></span></sc-for>
+                </span>
+                <span style="font-size: 11px; color: #5f6470">{{ p.dncText }}</span>
+              </span>
+              <span style="display: flex; align-items: center; justify-content: flex-end; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 999px; background: {{ p.dot }}; box-shadow: 0 0 8px {{ p.dotGlow }}"></span><span style="text-align: right"><span style="display: block; font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 18px">{{ p.metric }}</span><span style="font-size: 11px; color: #5f6470">{{ p.metricLabel }}</span></span></span>
+            </a>
+          </sc-for>
+          </sc-if>
+          <sc-if value="{{ isChart }}" hint-placeholder-val="{{ false }}">
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; padding-top: 6px">
+              <sc-for list="{{ rows }}" as="p" hint-placeholder-count="5">
+                <a class="card" href="CpvCases.dc.html" style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid #dfe3ea; border-radius: 16px; text-decoration: none; color: #333333">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline">
+                    <span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 16px; letter-spacing: .5px">{{ p.name }}</span>
+                    <span style="display: inline-flex; align-items: baseline; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 999px; background: {{ p.dot }}; box-shadow: 0 0 8px {{ p.dotGlow }}"></span><span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 20px">{{ p.metric }}</span><span style="font-size: 11px; color: #5f6470">{{ p.metricLabel }}</span></span>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font: 400 10px 'JetBrains Mono', Consolas, monospace; letter-spacing: 1px; color: #5f6470"><span>{{ p.unit }}</span><span>{{ p.total }}</span></div>
+                  <div style="position: relative; height: 84px">
+                    <svg viewBox="0 0 1000 84" preserveAspectRatio="none" width="100%" height="84" style="display: block; overflow: visible" aria-hidden="true">
+                      <line x1="0" y1="42" x2="1000" y2="42" stroke="#eef0f4" vector-effect="non-scaling-stroke"></line>
+                      <line x1="0" y1="84" x2="1000" y2="84" stroke="#c9cfda" vector-effect="non-scaling-stroke"></line>
+                      <path d="{{ p.area }}" fill="rgba(255,31,143,.09)"></path>
+                      <path class="draw" d="{{ p.lineA }}" fill="none" stroke="#ff1f8f" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="filter: drop-shadow(0 0 4px rgba(255,31,143,.55))"></path>
+                      <path class="draw" d="{{ p.lineB }}" fill="none" stroke="{{ p.dot }}" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="filter: drop-shadow(0 0 4px {{ p.dotGlow }})"></path>
+                    </svg>
+                    <span style="position: absolute; left: 100%; top: {{ p.endA }}; width: 8px; height: 8px; margin: -5px 0 0 -5px; border-radius: 999px; background: #ff1f8f; border: 2px solid #ffffff"></span>
+                    <span style="position: absolute; left: 100%; top: {{ p.endB }}; width: 8px; height: 8px; margin: -5px 0 0 -5px; border-radius: 999px; background: {{ p.dot }}; border: 2px solid #ffffff"></span>
+                  </div>
+                  <span style="display: flex; gap: 2px; height: 6px">
+                    <sc-for list="{{ p.segs }}" as="g" hint-placeholder-count="5"><span style="flex: {{ g.n }} 1 0; min-width: 3px; background: {{ g.c }}; opacity: {{ g.op }}; border-radius: {{ g.r }}; box-shadow: 0 0 6px {{ g.glow }}"></span></sc-for>
+                  </span>
+                  <div style="display: flex; justify-content: space-between; font-size: 11px; color: #5f6470"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 2px; background: #ff1f8f"></span>Received <span style="width: 12px; height: 2px; background: {{ p.dot }}; margin-left: 6px"></span>{{ p.metricName }}</span><span>{{ p.dncText }}</span></div>
+                </a>
+              </sc-for>
+            </div>
+          </sc-if>
+        </section>
+      </div>
+
+      <aside class="aside" style="flex: 1 1 400px; max-width: 440px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <section class="cell" aria-labelledby="att-h" style="background: #ffffff; border: 1px solid #dfe3ea; border-radius: 18px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 id="att-h" class="h2">Needs attention</h2><span style="font: 400 10px 'JetBrains Mono', Consolas, monospace; letter-spacing: 1px; color: #5f6470">3 ITEMS</span></div>
+          <div style="display: flex; flex-direction: column">
+          <a href="CpvCases.dc.html" class="prow" style="display: grid; grid-template-columns: 10px 52px minmax(0, 1fr) 14px; gap: 12px; align-items: center; padding: 10px 6px; border-top: 1px solid #eef0f4; border-radius: 8px; text-decoration: none; color: #333333">
+            <span style="width: 8px; height: 8px; border-radius: 999px; background: #ff7a00; box-shadow: 0 0 8px rgba(255,122,0,.55)"></span>
+            <span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 28px">47</span>
+            <span style="min-width: 0"><span style="display: block; font-size: 13px; font-weight: 500">Manual review</span><span style="font-size: 11px; color: #5f6470">Verification failed — waiting for QA</span></span>
+            <span aria-hidden="true" style="color: #8e95a3; font-size: 16px">›</span>
+          </a>
+          <a href="CpvCases.dc.html" class="prow" style="display: grid; grid-template-columns: 10px 52px minmax(0, 1fr) 14px; gap: 12px; align-items: center; padding: 10px 6px; border-top: 1px solid #eef0f4; border-radius: 8px; text-decoration: none; color: #333333">
+            <span style="width: 8px; height: 8px; border-radius: 999px; background: #e0193a; box-shadow: 0 0 8px rgba(224,25,58,.55)"></span>
+            <span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 28px">6</span>
+            <span style="min-width: 0"><span style="display: block; font-size: 13px; font-weight: 500">Tech errors</span><span style="font-size: 11px; color: #5f6470">Email CPV API timed out · FAB</span></span>
+            <span aria-hidden="true" style="color: #8e95a3; font-size: 16px">›</span>
+          </a>
+          <div class="prow" style="display: grid; grid-template-columns: 10px 52px minmax(0, 1fr) 14px; gap: 12px; align-items: center; padding: 10px 6px; border-top: 1px solid #eef0f4; border-radius: 8px; text-decoration: none; color: #333333">
+            <span style="width: 8px; height: 8px; border-radius: 999px; background: #1a5cff; box-shadow: 0 0 8px rgba(26,92,255,.5)"></span>
+            <span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 28px">58</span>
+            <span style="min-width: 0"><span style="display: block; font-size: 13px; font-weight: 500">Queued</span><span style="font-size: 11px; color: #5f6470">Waiting for calling hours · opens 09:00</span></span>
+            <span aria-hidden="true" style="color: #8e95a3; font-size: 16px"></span>
+          </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="t-h" style="background: #ffffff; border: 1px solid #dfe3ea; border-radius: 20px; padding: 16px 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: center">
+            <h2 id="t-h" class="h2">CPV operations trend</h2>
+            <button type="button" onClick="{{ toggleTable }}" style="height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid #dfe3ea; background: #ffffff; color: #6e236a; font: 600 11px Inter, Arial, sans-serif; cursor: pointer">{{ tableBtn }}</button>
+          </div>
+          <div class="trendrow" style="display: flex; gap: 16px; align-items: stretch">
+            <div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; justify-content: space-between; font: 400 10px 'JetBrains Mono', Consolas, monospace; letter-spacing: 1px; color: #5f6470"><span>{{ unitLabel }}</span><span>{{ spanLabel }}</span></div>
+              <sc-if value="{{ showChart }}" hint-placeholder-val="{{ true }}">
+                <div onMouseMove="{{ onMove }}" onMouseLeave="{{ onLeave }}" style="position: relative; height: 150px; cursor: crosshair">
+                  <svg viewBox="0 0 1000 150" preserveAspectRatio="none" width="100%" height="150" style="display: block; overflow: visible" role="img" aria-label="{{ chartAria }}">
+                    <line x1="0" y1="50" x2="1000" y2="50" stroke="#eef0f4" vector-effect="non-scaling-stroke"></line>
+                    <line x1="0" y1="100" x2="1000" y2="100" stroke="#eef0f4" vector-effect="non-scaling-stroke"></line>
+                    <line x1="0" y1="150" x2="1000" y2="150" stroke="#c9cfda" vector-effect="non-scaling-stroke"></line>
+                    <path d="{{ areaRecv }}" fill="rgba(255,31,143,.09)"></path>
+                    <sc-for list="{{ lines }}" as="ln" hint-placeholder-count="4"><path class="{{ ln.cls }}" d="{{ ln.d }}" fill="none" stroke="{{ ln.color }}" stroke-width="2.4" stroke-dasharray="{{ ln.dash }}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" style="filter: drop-shadow(0 0 4px {{ ln.glow }})"></path></sc-for>
+                  </svg>
+                  <sc-if value="{{ showEnd }}" hint-placeholder-val="{{ true }}">
+                    <span style="position: absolute; left: 100%; top: {{ endY }}; width: 9px; height: 9px; margin: -5px 0 0 -5px">
+                      <span class="ring" style="position: absolute; inset: 0; border-radius: 999px; border: 2px solid #ff1f8f"></span>
+                      <span style="position: absolute; inset: 0; border-radius: 999px; background: #ff1f8f"></span>
+                    </span>
+                  </sc-if>
+                  <sc-if value="{{ hovering }}" hint-placeholder-val="{{ false }}">
+                    <div style="position: absolute; top: 0; bottom: 0; left: {{ hx }}; width: 1px; background: #8e95a3; pointer-events: none"></div>
+                    <sc-for list="{{ hoverDots }}" as="d" hint-placeholder-count="4"><span style="position: absolute; left: {{ d.x }}; top: {{ d.y }}; width: 9px; height: 9px; margin: -6px 0 0 -6px; border-radius: 999px; background: {{ d.color }}; border: 2px solid #ffffff; pointer-events: none"></span></sc-for>
+                    <div style="position: absolute; top: -4px; left: {{ tipLeft }}; width: 160px; background: #ffffff; border: 1px solid #dfe3ea; border-radius: 10px; padding: 8px 10px; box-sizing: border-box; box-shadow: 0 10px 30px rgba(45,27,78,.14); pointer-events: none; z-index: 2">
+                      <div style="font: 600 11px Jost, Arial, sans-serif; margin-bottom: 2px">{{ tipTitle }}</div>
+                      <sc-for list="{{ tipRows }}" as="tr" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 18px"><span style="width: 7px; height: 7px; border-radius: 999px; background: {{ tr.color }}"></span>{{ tr.label }}<strong style="margin-left: auto">{{ tr.v }}</strong></div></sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+                <div aria-hidden="true" style="display: flex; justify-content: space-between; font: 400 10px 'JetBrains Mono', Consolas, monospace; color: #5f6470"><span>{{ xFirst }}</span><span>{{ xMid }}</span><span>{{ xLast }}</span></div>
+              </sc-if>
+              <sc-if value="{{ showTable }}" hint-placeholder-val="{{ false }}">
+                <div style="max-height: 170px; overflow: auto; border: 1px solid #e6e9ef; border-radius: 8px">
+                  <table style="width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11px">
+                    <thead><tr>
+                      <th scope="col" class="lbl" style="width: 28%; text-align: left; padding: 6px 8px; background: #f7f8fb; font-size: 10px">When</th>
+                      <th scope="col" class="lbl" style="width: 18%; text-align: right; padding: 6px 8px; background: #f7f8fb; font-size: 10px">Recv</th>
+                      <th scope="col" class="lbl" style="width: 18%; text-align: right; padding: 6px 8px; background: #f7f8fb; font-size: 10px">Email</th>
+                      <th scope="col" class="lbl" style="width: 18%; text-align: right; padding: 6px 8px; background: #f7f8fb; font-size: 10px">Rev</th>
+                      <th scope="col" class="lbl" style="width: 18%; text-align: right; padding: 6px 8px; background: #f7f8fb; font-size: 10px">Ver</th>
+                    </tr></thead>
+                    <tbody><sc-for list="{{ tableRows }}" as="row" hint-placeholder-count="8"><tr><td style="padding: 5px 8px; border-top: 1px solid #eef0f4">{{ row.p }}</td><td style="padding: 5px 8px; border-top: 1px solid #eef0f4; text-align: right">{{ row.a }}</td><td style="padding: 5px 8px; border-top: 1px solid #eef0f4; text-align: right">{{ row.b }}</td><td style="padding: 5px 8px; border-top: 1px solid #eef0f4; text-align: right">{{ row.c }}</td><td style="padding: 5px 8px; border-top: 1px solid #eef0f4; text-align: right">{{ row.d }}</td></tr></sc-for></tbody>
+                  </table>
+                </div>
+              </sc-if>
+            </div>
+            <div style="flex: 0 0 128px; display: flex; flex-direction: column; gap: 6px; padding-left: 16px; border-left: 1px solid #e6e9ef">
+              <div style="display: flex; align-items: baseline; gap: 6px"><span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 28px; line-height: 32px">{{ kRecv }}</span></div>
+              <span style="font-size: 10px; letter-spacing: 1px; color: #5f6470; margin-top: -4px">RECEIVED</span>
+              <sc-for list="{{ legend }}" as="l" hint-placeholder-count="4">
+                <button type="button" aria-pressed="{{ l.pressed }}" onClick="{{ l.toggle }}" style="display: flex; align-items: center; gap: 7px; width: 100%; padding: 3px 0; border: 0; background: none; color: #5f6470; opacity: {{ l.op }}; font: 400 12px Inter, Arial, sans-serif; cursor: pointer; text-align: left">
+                  <span style="width: 8px; height: 8px; border-radius: 999px; background: {{ l.color }}; box-shadow: 0 0 6px {{ l.glow }}"></span>{{ l.label }}<strong style="margin-left: auto; color: #333333">{{ l.total }}</strong>
+                </button>
+              </sc-for>
+              <span style="margin-top: auto; font-size: 10px; color: #5f6470">Tap a series to hide it</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="cell" aria-labelledby="h-h" style="background: #ffffff; border: 1px solid #dfe3ea; border-radius: 18px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 id="h-h" class="h2">Bot &amp; system health</h2><span style="font: 400 10px 'JetBrains Mono', Consolas, monospace; letter-spacing: 1px; color: #5f6470">LIVE · {{ scopeLabel }}</span></div>
+          <div class="quad" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+            <sc-for list="{{ botStats }}" as="b" hint-placeholder-count="4">
+              <div style="display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 12px; background: #f7f8fb">
+                <span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 19px; line-height: 22px">{{ b.v }}</span>
+                <span style="font-size: 10px; line-height: 13px; color: #5f6470">{{ b.l }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{ apis }}" as="a" hint-placeholder-count="4">
+              <div class="apirow" style="display: grid; grid-template-columns: 10px minmax(0, 1fr) 84px 54px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eef0f4">
+                <span style="width: 8px; height: 8px; border-radius: 999px; background: {{ a.c }}; box-shadow: 0 0 6px {{ a.c }}"></span>
+                <span style="min-width: 0"><span style="display: block; font-size: 13px; font-weight: 500">{{ a.name }}</span><span style="font-size: 11px; color: #5f6470">{{ a.state }}</span></span>
+                <span class="apiticks" aria-hidden="true" style="display: flex; gap: 2px; height: 16px; align-items: flex-end"><sc-for list="{{ a.ticks }}" as="t" hint-placeholder-count="12"><span style="flex: 1; height: {{ t.h }}; border-radius: 1px; background: {{ t.c }}"></span></sc-for></span>
+                <span style="text-align: right; font: 400 11px 'JetBrains Mono', Consolas, monospace; color: #333333">{{ a.ms }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { range: 'today', customOpen: false, proc: 'All', off: {}, hover: null, table: false, tab: 'all', cview: 'list' };
+  }
+  renderVals() {
+    const st = this.state;
+    const fmt = (n) => Math.round(n).toLocaleString('en-US');
+    const COL = { recv: '#ff1f8f', email: '#1a5cff', review: '#ff7a00', ver: '#00b86b' };
+    const GLOW = { recv: 'rgba(255,31,143,.55)', email: 'rgba(26,92,255,.5)', review: 'rgba(255,122,0,.55)', ver: 'rgba(0,184,107,.55)' };
+    const SERIES = [['recv', 'Received', ''], ['email', 'Email CPV', '6 5'], ['review', 'Review', ''], ['ver', 'Verified', '']];
+    const OUTC = [['Verified', '#00b86b', 'rgba(0,184,107,.45)'], ['Bot in progress', '#9b5cff', 'rgba(155,92,255,.45)'], ['Manual review', '#ff7a00', 'rgba(255,122,0,.45)'], ['Email CPV', '#1a5cff', 'rgba(26,92,255,.45)'], ['Tech error', '#e0193a', 'rgba(224,25,58,.45)']];
+    const P = { ENBD: [301, 52, 14, 41, 4, 22, true], CBD: [207, 49, 11, 19, 2, 12, true], FAB: [176, 41, 9, 25, 0, 0, false], RAK: [138, 34, 8, 18, 0, 9, true], DIB: [90, 26, 5, 14, 0, 6, true] };
+    const MASTERS = { ENBD: [['ENBD Cards', 186], ['ENBD Personal Loans', 142], ['ENBD Auto Loans', 84]], CBD: [['CBD Personal Loans', 288]], FAB: [['FAB Cards', 251]], RAK: [['RAK Cards', 198]], DIB: [['DIB Auto Finance', 135]] };
+    const all = st.proc === 'All';
+    const sum = (k) => Object.values(P).reduce((a, r) => a + r[k], 0);
+    const cur = all ? [0, 1, 2, 3, 4, 5].map(sum).concat([true]) : P[st.proc];
+    const total = cur[0] + cur[1] + cur[2] + cur[3] + cur[4];
+    const mult = { today: 1, '7d': 6.4, '30d': 27.1, custom: 12.8 }[st.range];
+    const K = (v) => fmt(v * mult);
+    const share = total / 1284;
+    const days = (n) => Array.from({ length: n }, (_, i) => { const d = 14 - (n - 1 - i); return d > 0 ? d + ' Dec' : (30 + d) + ' Nov'; });
+    let labels, recv;
+    if (st.range === 'today') { labels = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00']; recv = [96, 148, 182, 201, 176, 158, 171, 152]; }
+    else if (st.range === '7d') { labels = days(7); recv = [1102, 1188, 1240, 1311, 1196, 860, 1284]; }
+    else if (st.range === '30d') { labels = days(30); recv = labels.map((_, i) => Math.round(1150 + 140 * Math.sin(i * 0.9) - ((i + 2) % 7 === 0 ? 380 : 0))); }
+    else { labels = days(14); recv = labels.map((_, i) => Math.round(1180 + 120 * Math.sin(i * 1.1) - ((i + 2) % 7 === 0 ? 360 : 0))); }
+    recv = recv.map((v) => v * share);
+    const vr = cur[0] / total;
+    const data = { recv, ver: recv.map((v, i) => v * (vr - 0.02 + 0.03 * Math.sin(i))), email: recv.map((v) => v * cur[3] / total), review: recv.map((v, i) => v * (cur[2] / total) * (1 + 0.15 * Math.cos(i))) };
+    const shown = SERIES.filter(([k]) => !st.off[k]);
+    const max = Math.max(1, ...shown.map(([k]) => Math.max(...data[k]))) * 1.12;
+    const n = labels.length, X = (i) => i * 1000 / (n - 1), Y = (v) => 150 - (v / max) * 150;
+    const path = (arr) => arr.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
+    const h = st.hover, hovering = h !== null && h >= 0 && h < n, pct = hovering ? X(h) / 10 : 0;
+    const rmax = Math.max(...recv), sx = (i) => i * 120 / (n - 1), sy = (v) => 32 - v / rmax * 28;
+    const sparkLine = recv.map((v, i) => (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1)).join(' ');
+    const rateBars = data.ver.map((v, i) => { const r = v / data.recv[i]; const hi = r >= 0.7; return { h: Math.max(15, Math.round((r - 0.5) / 0.3 * 100)) + '%', c: hi ? '#00b86b' : '#8fe3bd', glow: hi ? 'rgba(0,184,107,.45)' : 'transparent' }; });
+    const outSegs = OUTC.map(([label, c, glow], i) => ({ label, c, glow, n: cur[i], pct: (cur[i] / total * 100).toFixed(1) + '%', r: i === 0 ? '999px 0 0 999px' : (i === 4 ? '0 999px 999px 0' : '0') })).filter((o) => o.n > 0);
+    const focus = { all: -1, review: 2, dnc: 3, tech: 4 }[st.tab];
+    const recvSum0 = recv.reduce((a, b) => a + b, 0) || 1;
+    const mini = (t, m) => {
+      const A = recv.map((v) => t * v / recvSum0), B = recv.map((v, i) => m * v / recvSum0 * (1 + 0.15 * Math.sin(i * 1.4 + m)));
+      const mx = Math.max(...A, ...B) * 1.12 || 1, my = (v) => 84 - v / mx * 80;
+      const pth = (arr) => arr.map((v, i) => (i ? 'L' : 'M') + (i * 1000 / (arr.length - 1)).toFixed(1) + ' ' + my(v).toFixed(1)).join(' ');
+      const la = pth(A);
+      return { lineA: la, lineB: pth(B), area: la + ' L1000 84 L0 84 Z', endA: (my(A[A.length - 1]) / 84 * 100).toFixed(1) + '%', endB: (my(B[B.length - 1]) / 84 * 100).toFixed(1) + '%' };
+    };
+    const mkRow = (name, c, dnc, on, maxT) => {
+      const t = c.reduce((a, b) => a + b, 0);
+      const live = c.map((v, i) => ({ v, i })).filter((x) => x.v > 0);
+      const mv = st.tab === 'all' ? c[0] / t : st.tab === 'review' ? c[2] : st.tab === 'dnc' ? dnc : c[4];
+      return { name, sortKey: mv, total: K(t) + ' received', width: (t / maxT * 100).toFixed(1) + '%',
+        segs: live.map((x, j) => { const hit = focus === x.i; return { n: x.v, c: OUTC[x.i][1], op: '1', glow: hit ? OUTC[x.i][1] : OUTC[x.i][2], sy: hit ? 'scaleY(2)' : 'none', r: hit ? '3px' : (j === 0 ? '999px 0 0 999px' : (j === live.length - 1 ? '0 999px 999px 0' : '0')) }; }),
+        dncText: on ? 'DNC hits ' + K(dnc) + ' → Email CPV' : 'DNC check off',
+        metric: st.tab === 'all' ? Math.round(mv * 100) + '%' : K(mv),
+        metricLabel: { all: 'verified', review: 'to review', dnc: 'DNC hits', tech: 'tech errors' }[st.tab],
+        dot: { all: '#00b86b', review: '#ff7a00', dnc: '#1a5cff', tech: '#e0193a' }[st.tab],
+        dotGlow: { all: 'rgba(0,184,107,.55)', review: 'rgba(255,122,0,.55)', dnc: 'rgba(26,92,255,.55)', tech: 'rgba(224,25,58,.55)' }[st.tab],
+        ...mini(t, st.tab === 'all' ? c[0] : (st.tab === 'review' ? c[2] : st.tab === 'dnc' ? (on ? dnc : 0) : c[4])),
+        unit: st.range === 'today' ? 'PER HOUR · 09:00 → NOW' : 'PER DAY',
+        metricName: { all: 'Verified', review: 'To review', dnc: 'DNC hits', tech: 'Tech errors' }[st.tab] };
+    };
+    let rows;
+    if (all) {
+      const maxT = Math.max(...Object.values(P).map((r) => r[0] + r[1] + r[2] + r[3] + r[4]));
+      rows = Object.entries(P).map(([name, r]) => mkRow(name, r.slice(0, 5), r[5], r[6], maxT));
+    } else {
+      const ms = MASTERS[st.proc], maxT = Math.max(...ms.map((m) => m[1]));
+      rows = ms.map(([name, t], i) => { const f = t / total; const tw = [0.02, -0.03, 0.04][i] || 0; const c = cur.slice(0, 5).map((v, j) => Math.round(v * f * (j === 0 ? 1 + tw : 1 - tw))); return mkRow(name, c, Math.round(cur[5] * f), cur[6], maxT); });
+    }
+    if (st.tab !== 'all') rows = rows.slice().sort((a, b) => b.sortKey - a.sortKey);
+    const tabs = [['all', 'All'], ['review', 'Needs review'], ['dnc', 'DNC'], ['tech', 'Tech errors']].map(([k, label]) => { const on = st.tab === k; return { label, sel: on ? 'true' : 'false', line: on ? '#6e236a' : 'transparent', fg: on ? '#6e236a' : '#5f6470', pick: () => this.setState({ tab: k }) }; });
+    const rangeNames = { today: 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days', custom: '1 – 14 Dec 2026' };
+    const ranges = [['today', 'Today'], ['7d', '7 days'], ['30d', '30 days'], ['custom', 'Custom']].map(([k, label]) => { const on = st.range === k; return { label, pressed: on ? 'true' : 'false', bg: on ? '#6e236a' : 'transparent', fg: on ? '#ffffff' : '#333333',
+      pick: () => k === 'custom' ? this.setState({ customOpen: !st.customOpen }) : this.setState({ range: k, customOpen: false, hover: null }) }; });
+    const sumOf = (k) => fmt(data[k].reduce((a, b) => a + b, 0));
+
+    return {
+      ranges, rangeLabel: rangeNames[st.range], customOpen: st.customOpen, applyCustom: () => this.setState({ range: 'custom', customOpen: false, hover: null }),
+      pickProc: (e) => this.setState({ proc: e.target.value, hover: null }),
+      scopeLabel: all ? 'All processes' : st.proc,
+      kRecv: K(total), kRate: Math.round(vr * 100) + '%', kDnc: cur[6] ? K(cur[5]) : 'Off', dncSub: cur[6] ? (cur[5] / total * 100).toFixed(1) + '% of cases' : 'DNC check off', dncW: cur[6] ? Math.min(100, cur[5] / total * 1000).toFixed(0) + '%' : '0%',
+      kRev: K(cur[2]), kEmail: K(cur[3]), kTech: K(cur[4]),
+      sparkLine, sparkArea: sparkLine + ' L120 34 L0 34 Z', rateBars,
+      outSegs, outAria: outSegs.map((o) => o.label + ' ' + o.pct).join(', '),
+      listTitle: all ? 'Cases by process' : st.proc + ' · cases by CPV Master', tabs, rows,
+      unitLabel: st.range === 'today' ? 'CASES / HOUR' : 'CASES / DAY', spanLabel: st.range === 'today' ? '09:00 → NOW' : labels[0] + ' → ' + labels[n - 1],
+      showChart: !st.table, showTable: st.table, tableBtn: st.table ? 'Chart' : 'Table', toggleTable: () => this.setState({ table: !st.table }),
+      lines: shown.map(([k, , dash]) => ({ d: path(data[k]), color: COL[k], glow: GLOW[k], dash: dash || '3000', cls: dash ? '' : 'draw' })),
+      areaRecv: st.off.recv ? '' : path(data.recv) + ' L1000 150 L0 150 Z',
+      showEnd: !st.off.recv, endY: (Y(data.recv[n - 1]) / 150 * 100).toFixed(1) + '%',
+      xFirst: labels[0], xMid: labels[Math.floor((n - 1) / 2)], xLast: labels[n - 1],
+      chartAria: 'Line chart of CPV operations, ' + rangeNames[st.range],
+      legend: SERIES.map(([k, label]) => { const on = !st.off[k]; return { label, color: COL[k], glow: GLOW[k], total: sumOf(k), pressed: on ? 'true' : 'false', op: on ? '1' : '.4', toggle: () => this.setState({ off: { ...st.off, [k]: on } }) }; }),
+      onMove: (e) => { const r = e.currentTarget.getBoundingClientRect(); const i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / r.width * (n - 1)))); if (i !== st.hover) this.setState({ hover: i }); },
+      onLeave: () => this.setState({ hover: null }),
+      hovering, hx: pct + '%', tipTitle: hovering ? labels[h] : '',
+      tipLeft: pct > 50 ? 'calc(' + pct + '% - 170px)' : 'calc(' + pct + '% + 10px)',
+      tipRows: hovering ? shown.map(([k, label]) => ({ label, color: COL[k], v: fmt(data[k][h]) })) : [],
+      hoverDots: hovering ? shown.map(([k]) => ({ color: COL[k], x: pct + '%', y: (Y(data[k][h]) / 150 * 100).toFixed(2) + '%' })) : [],
+      tableRows: labels.map((p, i) => ({ p, a: fmt(data.recv[i]), b: fmt(data.email[i]), c: fmt(data.review[i]), d: fmt(data.ver[i]) })),
+      isList: st.cview === 'list', isChart: st.cview === 'chart', pickView: (e) => this.setState({ cview: e.target.value }),
+      viewHint: st.cview === 'list' ? 'Click a row to open its cases' : 'Click a chart to open its cases',
+      botStats: [{ v: Math.round(64 + 6 * share) + '%', l: 'Call connect rate' }, { v: '2m 41s', l: 'Avg bot call' }, { v: '1.4', l: 'Attempts per case' }, { v: K(cur[1] * 0.15), l: 'Retries queued' }],
+      apis: [
+        ['DNC check API', 'Healthy', '#00b86b', '120 ms', 0], ['Bot call API', 'Healthy · 14 calls live', '#00b86b', '340 ms', 0],
+        ['Email CPV API', 'Degraded · FAB timeouts', '#ff7a00', '2.1 s', 9], ['Inbound (Power Automate)', 'Last case 12 s ago', '#00b86b', '—', 0]
+      ].map(([name, state, c, ms, bad]) => ({ name, state, c, ms,
+        ticks: Array.from({ length: 12 }, (_, i) => { const b = bad && i >= bad; return { h: (b ? 100 : 40 + ((i * 37) % 45)) + '%', c: b ? '#ff7a00' : '#bfe9d4' }; }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>
