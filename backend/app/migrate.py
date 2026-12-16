@@ -17,10 +17,11 @@ log = logging.getLogger("app.migrate")
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
-def alembic_config(connection: Connection) -> Config:
+def alembic_config(connection: Connection, app_user: str) -> Config:
     config = Config()
     config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     config.attributes["connection"] = connection
+    config.attributes["app_user"] = app_user
     return config
 
 
@@ -57,7 +58,7 @@ def main() -> None:
     try:
         with engine.begin() as connection:
             prepare_app_login(connection, settings)
-            command.upgrade(alembic_config(connection), "head")
+            command.upgrade(alembic_config(connection, settings.db_app_user), "head")
     finally:
         engine.dispose()
     log.info("Database is up to date")

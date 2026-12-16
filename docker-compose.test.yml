@@ -26,5 +26,7 @@ services:
       DB_NAME: cpv_test
       DB_OWNER_PASSWORD: test-owner-only
       DB_APP_PASSWORD: test-app-only
+      ENCRYPTION_KEYS: dGVzdC1vbmx5LWtleS1ub3QtdXNlZC1lbHNld2hlcmU=
+      FINGERPRINT_KEY: test-only-fingerprint-key-not-used-elsewhere
     depends_on:
       postgres: { condition: service_healthy }

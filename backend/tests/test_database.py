@@ -12,9 +12,10 @@ def test_migrations_can_run_again():
 
 
 def test_migrations_match_the_models():
-    engine = create_engine(MigrationSettings().owner_database_url)
+    settings = MigrationSettings()
+    engine = create_engine(settings.owner_database_url)
     with engine.begin() as connection:
-        command.check(migrate.alembic_config(connection))
+        command.check(migrate.alembic_config(connection, settings.db_app_user))
 
 
 @pytest.mark.parametrize(

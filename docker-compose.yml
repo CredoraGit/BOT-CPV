@@ -8,10 +8,15 @@ x-app: &app
   init: true
   security_opt: ["no-new-privileges:true"]
 
-x-app-env: &app-env
+x-db-env: &db-env
   ENVIRONMENT: ${ENVIRONMENT:-production}
   DB_NAME: ${DB_NAME:-cpv}
   DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
+
+x-app-env: &app-env
+  <<: *db-env
+  ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?Run python scripts/create_env.py}
+  FINGERPRINT_KEY: ${FINGERPRINT_KEY:?Run python scripts/create_env.py}
 
 services:
   postgres:
@@ -35,7 +40,7 @@ services:
     command: ["python", "-m", "app.migrate"]
     restart: "no"
     environment:
-      <<: *app-env
+      <<: *db-env
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD in .env}
     depends_on:
       postgres: { condition: service_healthy }
