@@ -38,6 +38,10 @@ class Settings(DatabaseSettings):
     encryption_keys: SecretStr
     fingerprint_key: SecretStr
 
+    # Header holding the visitor's address. nginx sets X-Real-IP. Behind Cloudflare use
+    # CF-Connecting-IP, but only when Cloudflare is the sole way to reach the server.
+    client_ip_header: str = "X-Real-IP"
+
     @field_validator("encryption_keys")
     @classmethod
     def check_encryption_keys(cls, value: SecretStr) -> SecretStr:

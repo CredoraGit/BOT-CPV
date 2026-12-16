@@ -17,6 +17,7 @@ x-app-env: &app-env
   <<: *db-env
   ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?Run python scripts/create_env.py}
   FINGERPRINT_KEY: ${FINGERPRINT_KEY:?Run python scripts/create_env.py}
+  CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-X-Real-IP}
 
 services:
   postgres:

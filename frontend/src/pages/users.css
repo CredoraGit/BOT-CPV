@@ -1,0 +1,77 @@
+.rise {
+  animation: rise 0.32s ease-out both;
+}
+.drawer {
+  box-shadow: var(--shadow-overlay);
+  animation: slide 0.32s ease-out;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+.role-button {
+  flex: 1;
+  height: 40px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: #fff;
+  font-family: var(--font-display);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.role-button[aria-pressed='true'] {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #fff;
+}
+.role-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  padding: 0 14px;
+  border-top: 1px solid var(--color-line);
+}
+.switch {
+  width: 40px;
+  height: 22px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--color-line);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.switch::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s;
+}
+.switch[aria-checked='true'] {
+  background: var(--color-brand);
+}
+.switch[aria-checked='true']::before {
+  transform: translateX(18px);
+}
+.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

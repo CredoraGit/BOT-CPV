@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, NavLink } from 'react-router';
+import { NavLink } from 'react-router';
 
 import logo from '../assets/credora-logo-white.svg';
 import {
@@ -53,13 +53,14 @@ function savePinned(pinned: boolean) {
 
 interface MenuProps {
   user: SidebarUser;
+  onSignOut: () => Promise<void>;
   open: boolean;
   headerButton: ReactNode;
   foldedButton?: ReactNode;
   onNavigate?: () => void;
 }
 
-function Menu({ user, open, headerButton, foldedButton, onNavigate }: MenuProps) {
+function Menu({ user, onSignOut, open, headerButton, foldedButton, onNavigate }: MenuProps) {
   return (
     <nav className={`sidebar ${open ? 'is-open' : ''}`} aria-label="Main">
       <div className="relative min-h-[76px] pt-1 pb-2">
@@ -97,15 +98,22 @@ function Menu({ user, open, headerButton, foldedButton, onNavigate }: MenuProps)
           <div className="truncate text-[13px] leading-[18px] font-semibold text-white">{user.name}</div>
           <div className="text-xs leading-4">{user.roleLabel}</div>
         </div>
-        <Link to="/login" className="txt flex py-1.5 pr-2.5 pl-1.5" aria-label="Sign out" onClick={onNavigate}>
+        <button
+          type="button"
+          className="txt flex cursor-pointer py-1.5 pr-2.5 pl-1.5"
+          aria-label="Sign out"
+          onClick={() => void onSignOut()}
+        >
           <SignOutIcon />
-        </Link>
+        </button>
       </div>
     </nav>
   );
 }
 
-export function Sidebar({ user }: { user: SidebarUser }) {
+type BarProps = Pick<MenuProps, 'user' | 'onSignOut'>;
+
+export function Sidebar({ user, onSignOut }: BarProps) {
   const [pinned, setPinned] = useState(readPinned);
   const togglePin = () => {
     savePinned(!pinned);
@@ -117,6 +125,7 @@ export function Sidebar({ user }: { user: SidebarUser }) {
     <div className={`sidebar-space ${pinned ? 'is-pinned' : ''}`}>
       <Menu
         user={user}
+        onSignOut={onSignOut}
         open={pinned}
         headerButton={
           <button
@@ -148,7 +157,7 @@ export function Sidebar({ user }: { user: SidebarUser }) {
 }
 
 /** Top bar shown instead of the sidebar on screens up to 760px wide. */
-export function PhoneBar({ user }: { user: SidebarUser }) {
+export function PhoneBar({ user, onSignOut }: BarProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
 
@@ -172,6 +181,7 @@ export function PhoneBar({ user }: { user: SidebarUser }) {
       >
         <Menu
           user={user}
+          onSignOut={onSignOut}
           open
           onNavigate={close}
           headerButton={

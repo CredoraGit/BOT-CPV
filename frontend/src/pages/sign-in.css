@@ -1,0 +1,81 @@
+.sign-in-step {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: sign-in-fade 0.32s ease-out;
+}
+@keyframes sign-in-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.drift {
+  position: absolute;
+  border-radius: 999px;
+  animation: drift 18s ease-in-out infinite alternate;
+}
+.drift-2 { animation-delay: -6s; }
+.drift-3 { animation-delay: -11s; }
+.drift-4 { animation-delay: -3s; }
+@keyframes drift {
+  to { transform: translate(40px, -30px); }
+}
+
+/* The card and dots run slightly ahead of the robot. */
+.delay-dot-1 { --ahead: -1.12s; }
+.delay-dot-2 { --ahead: -1.04s; }
+.delay-dot-3 { --ahead: -0.96s; }
+.delay-card { --ahead: -1.2s; }
+.lane {
+  position: absolute;
+  top: 44%;
+  left: 0;
+  animation: flow-x 11s linear var(--ahead, 0s) infinite;
+}
+.bob { animation: flow-y 2.8s ease-in-out var(--ahead, 0s) infinite alternate; }
+.tilt { animation: tilt 0.6s ease-in-out infinite alternate; }
+.lunge { animation: lunge 0.55s ease-in-out infinite alternate; }
+.arm {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: grab 0.32s ease-in-out infinite alternate;
+}
+.arm-lower {
+  animation-name: grab-lower;
+  animation-delay: -0.16s;
+}
+.blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 3.2s infinite;
+}
+@keyframes flow-x {
+  from { transform: translateX(-220px); }
+  to { transform: translateX(max(1700px, 118vw)); }
+}
+@keyframes flow-y {
+  from { transform: translateY(-150px); }
+  to { transform: translateY(150px); }
+}
+@keyframes tilt {
+  from { transform: rotate(-12deg) translateY(-6px); }
+  to { transform: rotate(10deg) translateY(6px); }
+}
+@keyframes lunge {
+  from { transform: translateX(-10px) rotate(4deg); }
+  to { transform: translateX(34px) rotate(10deg); }
+}
+@keyframes grab {
+  from { transform: rotate(-22deg); }
+  to { transform: rotate(8deg); }
+}
+@keyframes grab-lower {
+  from { transform: rotate(22deg); }
+  to { transform: rotate(-8deg); }
+}
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}

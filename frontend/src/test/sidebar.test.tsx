@@ -1,55 +1,71 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { App } from '../App';
+import { open } from './open';
+import { ADMIN, LOGIN, USER, fakeServer } from './server';
 
-const open = (path: string) =>
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  );
 // The closed phone menu is hidden, so this finds the desktop sidebar only.
-const menuLabels = () =>
-  within(screen.getByRole('navigation', { name: 'Main' }))
+const menu = () => screen.findByRole('navigation', { name: 'Main' });
+const menuLabels = async () =>
+  within(await menu())
     .getAllByRole('link')
-    .map((link) => link.getAttribute('title'))
-    .filter(Boolean);
+    .map((link) => link.getAttribute('title'));
 
 describe('sidebar', () => {
-  it('shows every menu item to an admin', () => {
+  it('shows every menu item to an admin', async () => {
+    fakeServer({ 'GET /auth/state': ADMIN });
     open('/dashboard');
-    expect(menuLabels()).toEqual(['Dashboard', 'CPV Master', 'Process', 'Users', 'Reports']);
+    expect(await menuLabels()).toEqual(['Dashboard', 'CPV Master', 'Process', 'Users', 'Reports']);
   });
 
-  it('hides admin menu items from a user, also after changing page', async () => {
-    open('/dashboard?view=user');
-    await userEvent.click(screen.getByRole('link', { name: 'Reports' }));
-    expect(menuLabels()).toEqual(['Dashboard', 'CPV Master', 'Reports']);
+  it('hides admin menu items from a user and shows who is signed in', async () => {
+    fakeServer({ 'GET /auth/state': USER });
+    open('/dashboard');
+    expect(await menuLabels()).toEqual(['Dashboard', 'CPV Master', 'Reports']);
+    expect(within(await menu()).getByText('QM')).toBeTruthy();
+    expect(within(await menu()).getByText('User · 2 processes')).toBeTruthy();
   });
 
-  it('marks the current page', () => {
+  it('sends a user who types an admin address back to the dashboard', async () => {
+    const calls = fakeServer({ 'GET /auth/state': USER });
+    open('/users');
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy();
+    expect(calls.map((call) => call.key)).toEqual(['GET /auth/state']);
+  });
+
+  it('marks the current page', async () => {
+    fakeServer({ 'GET /auth/state': ADMIN });
     open('/reports');
-    const current = screen.getAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page');
-    expect(current.map((l) => l.title)).toEqual(['Reports']);
+    const links = within(await menu()).getAllByRole('link');
+    const current = links.filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.title)).toEqual(['Reports']);
   });
 
   it('remembers that the menu is pinned', async () => {
+    fakeServer({ 'GET /auth/state': ADMIN });
     const view = open('/dashboard');
-    await userEvent.click(screen.getByRole('button', { name: 'Keep menu open' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep menu open' }));
     view.unmount();
     open('/dashboard');
-    expect(screen.getByRole('button', { name: 'Switch to auto-fold' }).getAttribute('aria-pressed')).toBe('true');
+    const button = await screen.findByRole('button', { name: 'Switch to auto-fold' });
+    expect(button.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('opens the phone menu and closes it after choosing a page', async () => {
+    fakeServer({ 'GET /auth/state': ADMIN });
     open('/dashboard');
-    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
-    const menu = screen.getByRole('dialog', { name: 'Menu' });
-    await userEvent.click(within(menu).getByRole('link', { name: /Reports/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open menu' }));
+    const dialog = screen.getByRole('dialog', { name: 'Menu' });
+    await userEvent.click(within(dialog).getByRole('link', { name: /Reports/ }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Reports' })).toBeTruthy();
+  });
+
+  it('signs out', async () => {
+    fakeServer({ 'GET /auth/state': ADMIN, 'POST /auth/logout': LOGIN });
+    open('/dashboard');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
   });
 });

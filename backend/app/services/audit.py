@@ -22,11 +22,28 @@ class AuditAction(StrEnum):
     CONFIG_CHANGED = "CONFIG_CHANGED"
     REPORT_EXPORTED = "REPORT_EXPORTED"
 
+    LOGIN_SUCCEEDED = "LOGIN_SUCCEEDED"
+    LOGIN_FAILED = "LOGIN_FAILED"
+    ACCOUNT_LOCKED = "ACCOUNT_LOCKED"
+    LOGOUT = "LOGOUT"
+    PASSWORD_CHANGED = "PASSWORD_CHANGED"  # noqa: S105
+    MFA_ENABLED = "MFA_ENABLED"
+
+    USER_CREATED = "USER_CREATED"
+    USER_CHANGED = "USER_CHANGED"
+    USER_DISABLED = "USER_DISABLED"
+    USER_ENABLED = "USER_ENABLED"
+    PASSWORD_RESET = "PASSWORD_RESET"  # noqa: S105
+    MFA_RESET = "MFA_RESET"
+
 
 class ActorType(StrEnum):
     SYSTEM = "SYSTEM"
     USER = "USER"
     API_CLIENT = "API_CLIENT"
+    SERVER_COMMAND = "SERVER_COMMAND"
+    # Someone who has not proved who they are, such as a failed sign-in.
+    ANONYMOUS = "ANONYMOUS"
 
 
 @dataclass(frozen=True)
@@ -39,6 +56,8 @@ class Actor:
 
 
 SYSTEM = Actor(ActorType.SYSTEM, "System")
+SERVER_COMMAND = Actor(ActorType.SERVER_COMMAND, "Server command")
+ANONYMOUS = Actor(ActorType.ANONYMOUS, "Not signed in")
 
 
 @dataclass(frozen=True)
