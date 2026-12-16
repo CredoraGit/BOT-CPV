@@ -4,7 +4,6 @@ import { api, errorMessage } from '../api';
 import { PlusIcon } from '../components/icons';
 import { Badge, Button, ErrorNote } from '../components/ui';
 import { UserDrawer } from './UserDrawer';
-import './users.css';
 
 export type Role = 'ADMIN' | 'USER';
 
@@ -47,7 +46,7 @@ export function Users() {
 
   const selected = page?.users.find((user) => user.id === open) ?? null;
   return (
-    <div className="flex flex-col gap-6 min-[761px]:px-1 min-[761px]:pt-2">
+    <div className="page">
       <title>Users — Credora CPV</title>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>

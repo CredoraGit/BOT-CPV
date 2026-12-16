@@ -11,6 +11,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.core import clock
+from app.core.errors import Refused
 from app.core.passwords import hash_password, password_matches, password_problem
 from app.models import User, UserSession
 from app.services.audit import ANONYMOUS, Actor, ActorType, AuditAction, record
@@ -31,8 +32,8 @@ WRONG_LOGIN = (
 WRONG_CODE = "That code is not correct or was already used. Wait for the next code and try again."
 
 
-class AuthError(Exception):
-    """Signing in was refused. The message is safe to show."""
+class AuthError(Refused):
+    """Signing in was refused."""
 
 
 class Step(StrEnum):

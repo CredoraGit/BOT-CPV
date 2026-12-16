@@ -8,6 +8,7 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "cryptography>=51.0.1",
     "fastapi>=0.168.1",
+    "httpx>=0.29.0",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
     "pydantic[email]>=2.14.4",
@@ -34,7 +35,6 @@ select = ["E", "F", "I", "B", "UP", "S"]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]

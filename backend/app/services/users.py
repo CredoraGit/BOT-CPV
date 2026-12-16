@@ -8,14 +8,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core import clock
+from app.core.errors import Refused
 from app.core.passwords import hash_password, new_temporary_password
 from app.models import Process, Role, User, UserProcessAccess
 from app.services.audit import Actor, AuditAction, Change, record
 from app.services.auth import TEMP_PASSWORD_TIME, actor_of, end_sessions
 
 
-class UserError(Exception):
-    """The change was refused. The message is safe to show."""
+class UserError(Refused):
+    """The change was refused."""
 
 
 @dataclass(frozen=True)

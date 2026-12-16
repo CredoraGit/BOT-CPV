@@ -6,21 +6,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.encryption import EncryptedText
 from app.models.base import Base
+from app.models.config import Process
 
 
 class Role(StrEnum):
     ADMIN = "ADMIN"
     USER = "USER"
-
-
-class Process(Base):
-    """One bank process, e.g. ENBD. Its settings are added in step 4."""
-
-    __tablename__ = "processes"
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
-    is_active: Mapped[bool] = mapped_column(server_default="true")
 
 
 class User(Base):

@@ -1,0 +1,135 @@
+import { Link } from 'react-router';
+
+import { useAuth } from '../auth';
+import { SmallLockIcon } from '../components/icons';
+import { Badge, ButtonLink, ErrorNote } from '../components/ui';
+import { useLoad } from '../useLoad';
+import { ComingPage } from './ComingPage';
+
+export type FieldType = 'TEXT' | 'MOBILE' | 'EMAIL' | 'CUSTOMER_NAME' | 'REFERENCE';
+
+export interface MasterField {
+  name: string;
+  type: FieldType;
+  masked: boolean;
+}
+
+export interface Master {
+  id: number;
+  process_id: number;
+  process_name: string;
+  name: string;
+  description: string;
+  fields: MasterField[];
+}
+
+export interface MastersPage {
+  masters: Master[];
+  processes: { id: number; name: string; master_count: number }[];
+}
+
+const SAMPLE = {
+  process: 'ENBD',
+  cpv_master: 'ENBD Cards',
+  submission_id: '1042',
+  'Customer Name': 'Sample Customer',
+  'Mobile Number': '05XXXXXXXX',
+  'Customer Email': 'customer@example.com',
+  'Application Ref': 'APP-000123',
+  Product: 'Platinum Card',
+  'Agent Code': 'AG-0457',
+};
+
+export function CpvMasters() {
+  return useAuth().user.is_admin ? <AdminList /> : <ComingPage title="CPV Master" step={11} />;
+}
+
+function AdminList() {
+  const { data, error } = useLoad<MastersPage>('/cpv-masters');
+  return (
+    <div className="page">
+      <title>CPV Master — Credora CPV</title>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="page-title tracking-[1px]">CPV Master</h1>
+        <ButtonLink to="/cpv-masters/new">Create CPV Master</ButtonLink>
+      </header>
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {data && (
+        <div className="flex flex-wrap items-start gap-6">
+          <section className="card rise min-w-0 flex-[3_1_560px] overflow-x-auto">
+            <MasterTable masters={data.masters} />
+          </section>
+          <InboundCard />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MasterTable({ masters }: { masters: Master[] }) {
+  if (masters.length === 0) {
+    return (
+      <p className="px-5 py-8 text-center text-ink-muted">
+        There are no CPV Masters yet. Create one for each product, such as ENBD Cards.
+      </p>
+    );
+  }
+  return (
+    <table className="data-table hover-rows min-w-[640px]">
+      <thead>
+        <tr>
+          <th scope="col" className="w-[28%]">CPV Master</th>
+          <th scope="col" className="w-[16%]">Process</th>
+          <th scope="col" className="w-[10%] text-right">Fields</th>
+          <th scope="col" className="w-[11%] text-right">Masked</th>
+          <th scope="col" className="w-[10%] text-right">Today</th>
+          <th scope="col" className="w-[13%]">Review</th>
+          <th scope="col" className="w-[12%] text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {masters.map((master) => (
+          <tr key={master.id}>
+            <th scope="row" className="font-normal">
+              <div className="font-semibold">{master.name}</div>
+              {/* Case figures follow with the case API (step 5) and the cases screen (step 11). */}
+              <div className="mt-0.5 text-xs text-ink-muted">No cases yet</div>
+            </th>
+            <td>
+              <Badge tone="brand">{master.process_name}</Badge>
+            </td>
+            <td className="text-right">{master.fields.length}</td>
+            <td className="text-right">{master.fields.filter((field) => field.masked).length}</td>
+            <td className="text-right">0</td>
+            <td className="text-ink-muted">–</td>
+            <td className="text-right">
+              <Link className="text-link" to={`/cpv-masters/${master.id}`} aria-label={`Edit ${master.name}`}>
+                Edit
+              </Link>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function InboundCard() {
+  return (
+    <aside className="card rise flex min-w-0 flex-[1_1_300px] flex-col gap-3 p-5">
+      <h2 className="section-title">Inbound case API</h2>
+      <p className="text-[13px] leading-[18px] text-ink-muted">
+        One endpoint for all masters. Power Automate sends <strong>process</strong>, <strong>cpv_master</strong> and{' '}
+        <strong>submission_id</strong> plus the master&apos;s field names; the case lands in that CPV Master.
+      </p>
+      <div className="endpoint">POST /api/v1/cases</div>
+      <pre className="code-block p-3">{JSON.stringify(SAMPLE, null, 2)}</pre>
+      <div className="flex items-center gap-2 text-xs text-ink-muted">
+        <SmallLockIcon />
+        <span>
+          Header <span className="font-mono">X-API-Key</span> · key managed by IT
+        </span>
+      </div>
+    </aside>
+  );
+}

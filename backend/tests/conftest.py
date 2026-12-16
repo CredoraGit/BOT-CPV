@@ -1,17 +1,43 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app import migrate
+from app.api.app import processes
 from app.api.app.auth import attempts
 from app.core import clock
 from app.core.database import get_session_factory
+from app.core.settings import get_settings
 from app.main import app
-from app.models import Process, ServiceHeartbeat, User, UserProcessAccess, UserSession
+from app.models import (
+    ApiCall,
+    CpvMaster,
+    CpvMasterField,
+    EmailApi,
+    Process,
+    ServiceHeartbeat,
+    User,
+    UserProcessAccess,
+    UserSession,
+)
+from app.services import config, email_request
+
+TABLES = (
+    ApiCall,
+    UserSession,
+    UserProcessAccess,
+    User,
+    CpvMasterField,
+    CpvMaster,
+    EmailApi,
+    Process,
+    ServiceHeartbeat,
+)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -23,7 +49,7 @@ def database() -> None:
 def db() -> Iterator[Session]:
     """A session using the same restricted login as the real application."""
     with get_session_factory()() as session:
-        for model in (UserSession, UserProcessAccess, User, Process, ServiceHeartbeat):
+        for model in TABLES:
             session.execute(delete(model))
         session.commit()
         yield session
@@ -49,3 +75,21 @@ def moving_clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     moving = Clock()
     monkeypatch.setattr(clock, "now", lambda: datetime.now(UTC) + moving.ahead)
     return moving
+
+
+@pytest.fixture
+def vendor(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+    """Approves one vendor with one key. Call it to change these settings during a test."""
+    values = {
+        "email_api_hosts": "api.vendor.com",
+        "email_api_secrets": SecretStr("EIB_KEY=real-key-1"),
+    }
+
+    def change(**new: object) -> None:
+        values.update(new)
+        settings = get_settings().model_copy(update=values)
+        for module in (config, email_request, processes):
+            monkeypatch.setattr(module, "get_settings", lambda: settings)
+
+    change()
+    return change

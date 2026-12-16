@@ -4,7 +4,7 @@ import type { FormEvent } from 'react';
 import { api, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { CloseIcon } from '../components/icons';
-import { Button, Dialog, ErrorNote, Field } from '../components/ui';
+import { Button, Dialog, ErrorNote, Field, TextArea } from '../components/ui';
 import type { Process, Role, User } from './Users';
 
 interface Props {
@@ -35,7 +35,6 @@ export function UserDrawer({ user, processes, onClose, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const drawer = useRef<HTMLElement>(null);
-  const descriptionId = useId();
 
   const generate = async () => {
     try {
@@ -92,19 +91,13 @@ export function UserDrawer({ user, processes, onClose, onChanged }: Props) {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={descriptionId} className="field-label">
-            Description
-          </label>
-          <textarea
-            id={descriptionId}
-            rows={2}
-            maxLength={500}
-            className="input resize-y py-2.5"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </div>
+        <TextArea
+          label="Description"
+          rows={2}
+          maxLength={500}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+        />
         <fieldset>
           <legend className="field-label mb-2">Role</legend>
           <div className="flex gap-2">

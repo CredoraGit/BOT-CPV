@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 3 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users). Not ready to put online yet.
+**Progress:** step 4 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters). Not ready to put online yet.
 
 ## Start it
 
@@ -31,6 +31,15 @@ Stop it with `docker compose stop`. Your data is kept.
 | `migrate` | Updates the database structure at start, then exits. "Exited (0)" is normal |
 
 `/health` returns `ok`, `degraded` (worker stopped) or `down` with status 503 (database unreachable).
+
+## Set up an Email CPV API
+
+1. In `.env`, approve the vendor's server and store its key:
+   - `EMAIL_API_HOSTS=api.vendor.com` (several: separate with commas)
+   - `EMAIL_API_SECRETS='EIB_EMAIL_KEY=the-key'` (several: separate with `;`)
+2. Run `docker compose up -d` to load the change.
+3. On the Process screen, paste the request and write `{{secret:EIB_EMAIL_KEY}}` where the key belongs. Keys are never shown on screen.
+4. Save the process, then click **Test**. This really sends the request, with sample values and your own email address.
 
 ## Good to know
 

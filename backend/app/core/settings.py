@@ -1,5 +1,6 @@
 """Settings read from environment variables (.env). Secrets are never written in code."""
 
+import re
 from functools import lru_cache
 
 from cryptography.fernet import Fernet
@@ -42,6 +43,12 @@ class Settings(DatabaseSettings):
     # CF-Connecting-IP, but only when Cloudflare is the sole way to reach the server.
     client_ip_header: str = "X-Real-IP"
 
+    # Servers the Email CPV API may be sent to, separated by commas.
+    email_api_hosts: str = ""
+    # Vendor keys used as {{secret:NAME}}, written as NAME=value;OTHER_NAME=value
+    email_api_secrets: SecretStr = SecretStr("")
+    email_api_timeout_seconds: float = 15
+
     @field_validator("encryption_keys")
     @classmethod
     def check_encryption_keys(cls, value: SecretStr) -> SecretStr:
@@ -53,6 +60,23 @@ class Settings(DatabaseSettings):
         if not split_keys(value):
             raise ValueError("at least one key is required")
         return value
+
+    @field_validator("email_api_secrets")
+    @classmethod
+    def check_email_api_secrets(cls, value: SecretStr) -> SecretStr:
+        for part in _parts(value.get_secret_value(), ";"):
+            if not re.fullmatch(r"[A-Z][A-Z0-9_]*=[\x21-\x7e]+", part):
+                raise ValueError("write NAME=value;OTHER_NAME=value, with names in capital letters")
+        return value
+
+    @property
+    def approved_email_hosts(self) -> list[str]:
+        return [host.lower().rstrip("/") for host in _parts(self.email_api_hosts, ",")]
+
+    @property
+    def vendor_secrets(self) -> dict[str, str]:
+        parts = _parts(self.email_api_secrets.get_secret_value(), ";")
+        return dict(part.split("=", 1) for part in parts)
 
     @field_validator("fingerprint_key")
     @classmethod
@@ -76,8 +100,12 @@ class MigrationSettings(DatabaseSettings):
         )
 
 
+def _parts(value: str, separator: str) -> list[str]:
+    return [part.strip() for part in value.split(separator) if part.strip()]
+
+
 def split_keys(value: SecretStr) -> list[str]:
-    return [key.strip() for key in value.get_secret_value().split(",") if key.strip()]
+    return _parts(value.get_secret_value(), ",")
 
 
 @lru_cache

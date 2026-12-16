@@ -1,0 +1,204 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import { guessType } from '../pages/FieldBuilder';
+import { dayRanges } from '../pages/Processes';
+import { open } from './open';
+import { ADMIN, Refusal, USER, fakeServer } from './server';
+
+const API = {
+  name: 'Email CPV',
+  description: '',
+  raw_request: 'POST https://api.vendor.com/send',
+  last_test_at: null,
+  last_test_ok: null,
+};
+const process = (id: number, name: string, values = {}) => ({
+  id,
+  name,
+  description: '',
+  dnc_enabled: true,
+  retry_count: 2,
+  retry_gap_minutes: 60,
+  calling_days: [1, 2, 3, 4, 5, 6],
+  calling_from: '09:00',
+  calling_to: '18:00',
+  email_api: null,
+  masters: [],
+  ...values,
+});
+const FIELDS = [
+  { name: 'Customer Name', type: 'CUSTOMER_NAME', masked: false },
+  { name: 'Mobile Number', type: 'MOBILE', masked: true },
+];
+const base = {
+  'GET /auth/state': ADMIN,
+  'GET /processes': {
+    processes: [
+      process(1, 'ENBD', { email_api: { ...API, last_test_ok: true }, masters: [{ id: 5, name: 'ENBD Cards' }] }),
+      process(2, 'EIB', { calling_days: [], dnc_enabled: false }),
+    ],
+    approved_hosts: ['api.vendor.com'],
+    secret_names: ['EIB_KEY'],
+  },
+  'GET /cpv-masters': {
+    masters: [{ id: 5, process_id: 1, process_name: 'ENBD', name: 'ENBD Cards', description: '', fields: FIELDS }],
+    processes: [
+      { id: 1, name: 'ENBD', master_count: 1 },
+      { id: 2, name: 'EIB', master_count: 0 },
+    ],
+  },
+};
+const click = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }));
+const type = async (label: string | RegExp, text: string) => userEvent.type(await screen.findByLabelText(label), text);
+
+describe('processes', () => {
+  it('writes calling days as ranges', () => {
+    expect(dayRanges([1, 2, 3, 4, 5, 6])).toBe('Mon–Sat');
+    expect(dayRanges([1, 2, 4, 7])).toBe('Mon–Tue, Thu, Sun');
+  });
+
+  it('lists the settings and finds a process', async () => {
+    fakeServer(base);
+    open('/processes');
+    const text = async (name: RegExp) => (await screen.findByRole('rowheader', { name })).closest('tr')!.textContent;
+    expect(await text(/ENBD/)).toContain('On2Mon–Sat · 09:00–18:00Configured1 masterCards');
+    expect(await text(/EIB/)).toContain('Off2Not setNot configured+ Create master');
+    await type('Search processes', 'eib');
+    expect(screen.queryByRole('rowheader', { name: /ENBD/ })).toBeNull();
+    expect(screen.getByText('1 process')).toBeTruthy();
+  });
+
+  it('creates a process together with its email API', async () => {
+    let refuse = true;
+    const calls = fakeServer({
+      ...base,
+      'POST /processes/check-email-api': () => {
+        const first = refuse;
+        refuse = false;
+        return first ? new Refusal(400, 'The server is not approved.') : undefined;
+      },
+      'POST /processes': { id: 3 },
+    });
+    open('/processes/new');
+    await type(/^Name/, 'CBD');
+    await click('Sat');
+    await click('Create');
+    const window = within(await screen.findByRole('dialog', { name: 'Create API' }));
+    const raw = 'POST https://api.vendor.com/send\n\n{"a": "{{Customer Email}}"}';
+    fireEvent.change(window.getByLabelText(/raw request/), { target: { value: raw } });
+    const saveApi = window.getByRole('button', { name: 'Save API' });
+    await userEvent.click(saveApi);
+    expect((await window.findByRole('alert')).textContent).toContain('not approved');
+    await userEvent.click(saveApi);
+    expect(await screen.findByText('Not tested')).toBeTruthy();
+    // One API per process: there is nothing more to create.
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Test' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(calls.some((call) => call.key === 'POST /processes')).toBe(false);
+
+    await click('Save process');
+    await screen.findByRole('table');
+    expect(calls.find((call) => call.key === 'POST /processes')!.body).toMatchObject({
+      name: 'CBD',
+      calling_days: [1, 2, 3, 4, 5],
+      retry_count: 2,
+      email_api: { raw_request: raw },
+    });
+  });
+
+  it('tests the saved API and shows the answer', async () => {
+    fakeServer({ ...base, 'POST /processes/1/test-email-api': { ok: false, message: 'Status 500.' } });
+    open('/processes/1');
+    expect(await screen.findByText('Test passed')).toBeTruthy();
+    await click('Test');
+    expect((await screen.findByRole('status')).textContent).toBe('Status 500.');
+    expect(screen.getByText('Test failed')).toBeTruthy();
+  });
+
+  it('warns when a name used by Power Automate changes', async () => {
+    fakeServer(base);
+    open('/processes/1');
+    await type(/^Name/, 'X');
+    expect(screen.getByText(/Power Automate sends this name/)).toBeTruthy();
+  });
+});
+
+describe('CPV Masters', () => {
+  it('suggests a type from the field name, each only once', () => {
+    expect(guessType('Mobile Number', [])).toBe('MOBILE');
+    expect(guessType('Customer Email', [])).toBe('EMAIL');
+    expect(guessType('Application Ref', [])).toBe('REFERENCE');
+    expect(guessType('Emirates ID', [])).toBe('TEXT');
+    expect(guessType('Second Mobile', [{ name: 'Mobile', type: 'MOBILE', masked: false }])).toBe('TEXT');
+  });
+
+  it('lists masters for Admins only', async () => {
+    fakeServer(base);
+    const page = open('/cpv-masters');
+    const row = (await screen.findByRole('rowheader', { name: /ENBD Cards/ })).closest('tr')!;
+    expect(row.textContent).toContain('ENBD210');
+    page.unmount();
+
+    const calls = fakeServer({ 'GET /auth/state': USER });
+    open('/cpv-masters');
+    await screen.findByRole('heading', { name: 'CPV Master' });
+    expect(calls.map((call) => call.key)).toEqual(['GET /auth/state']);
+  });
+
+  it('builds fields, masks them and writes the JSON for Power Automate', async () => {
+    const calls = fakeServer({ ...base, 'POST /cpv-masters': { id: 6 } });
+    open('/cpv-masters/new?process=2');
+    await type(/^Name/, 'EIB Cards');
+    await type('New field name', 'Customer Name{Enter}Mobile Number{Enter}Emirates ID{Enter}');
+    expect(calls.some((call) => call.key === 'POST /cpv-masters')).toBe(false);
+    await type('New field name', 'emirates id{Enter}');
+    expect(screen.getByRole('alert').textContent).toContain('already exists');
+    await userEvent.clear(screen.getByLabelText('New field name'));
+
+    await userEvent.click(screen.getByLabelText('Mask Emirates ID'));
+    expect(screen.getByText('3 fields · 1 masked')).toBeTruthy();
+    screen.getByRole('button', { name: /^Move Emirates ID/ }).focus();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}');
+    expect(Object.keys(JSON.parse(screen.getByLabelText('JSON for Power Automate').textContent!))).toEqual([
+      'process',
+      'cpv_master',
+      'submission_id',
+      'Emirates ID',
+      'Customer Name',
+      'Mobile Number',
+    ]);
+
+    await click('Save CPV Master');
+    await screen.findByRole('table');
+    expect(calls.find((call) => call.key === 'POST /cpv-masters')!.body).toEqual({
+      process_id: 2,
+      name: 'EIB Cards',
+      description: '',
+      fields: [
+        { name: 'Emirates ID', type: 'TEXT', masked: true },
+        { name: 'Customer Name', type: 'CUSTOMER_NAME', masked: false },
+        { name: 'Mobile Number', type: 'MOBILE', masked: false },
+      ],
+    });
+  });
+
+  it('changes a master, keeps its process and shows a refusal', async () => {
+    const calls = fakeServer({ ...base, 'PUT /cpv-masters/5': new Refusal(400, 'Exactly one field …') });
+    open('/cpv-masters/5');
+    expect(((await screen.findByLabelText(/^Process/)) as HTMLSelectElement).disabled).toBe(true);
+    await type('New field name', 'Product');
+    await click('Save CPV Master');
+    expect(screen.getByRole('alert').textContent).toContain('not added yet');
+    await click('Add field');
+    await click('Remove Mobile Number');
+    await userEvent.selectOptions(screen.getByLabelText('Type of Product'), 'Reference');
+    await click('Save CPV Master');
+    expect((await screen.findByRole('alert')).textContent).toContain('Exactly one field');
+    expect(calls.at(-1)!.body.fields.map((field: { type: string }) => field.type)).toEqual([
+      'CUSTOMER_NAME',
+      'REFERENCE',
+    ]);
+  });
+});
