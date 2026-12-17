@@ -123,8 +123,8 @@ def lock_case(db: Session, case_id: int) -> Case | None:
     )
 
 
-def _queue(case: Case, to: CaseStatus) -> None:
-    move(case, to, SYSTEM)
+def _queue(case: Case, to: CaseStatus, details: dict | None = None) -> None:
+    move(case, to, SYSTEM, details=details)
     case.next_action_at = clock.now()
 
 
@@ -153,10 +153,11 @@ def _check_dnc(db: Session, case: Case) -> None:
 
 def _use_dnc(case: Case, result: DncResult) -> None:
     case.dnc_status = result
+    details = {"dnc": str(result)}
     if result is DncResult.LISTED:
-        _queue(case, CaseStatus.EMAIL_CPV_QUEUED)
+        _queue(case, CaseStatus.EMAIL_CPV_QUEUED, details)
     elif case.status == CaseStatus.DNC_CHECK:
-        _queue(case, CaseStatus.BOT_CALL_QUEUED)
+        _queue(case, CaseStatus.BOT_CALL_QUEUED, details)
 
 
 def _recent_dnc(db: Session, case: Case) -> DncResult | None:

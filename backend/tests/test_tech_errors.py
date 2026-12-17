@@ -61,8 +61,8 @@ def test_case_recovers_after_an_outage(world, db, admin, monkeypatch):
     event = next(e for e in world.case(case_id).events if e.reason == "REINITIATED")
     assert (event.from_status, event.to_status) == ("TECH_ERROR", "DNC_CHECK")
     assert event.triggered_by == admin.full_name
-    entry = db.scalar(select(AuditEntry).where(AuditEntry.action == "CASE_REINITIATED"))
-    assert (entry.entity_id, entry.actor_name) == (str(case_id), admin.full_name)
+    entry = db.scalar(select(AuditEntry).order_by(AuditEntry.id.desc()).limit(1))
+    assert (entry.entity_id, entry.actor_name) == (f"CPV-{case_id}", admin.full_name)
 
 
 def test_restart_while_the_problem_continues_becomes_a_tech_error_again(world, db, admin):

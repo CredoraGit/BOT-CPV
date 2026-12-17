@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { AuthGate } from './auth';
 import { AdminOnly, AppShell } from './components/AppShell';
 import { ComingPage } from './pages/ComingPage';
+import { Cases } from './pages/Cases';
 import { CpvMasterEdit } from './pages/CpvMasterEdit';
 import { CpvMasters } from './pages/CpvMasters';
 import { Processes } from './pages/Processes';
@@ -17,6 +18,8 @@ export function App() {
         <Route element={<AppShell />}>
           <Route path="/dashboard" element={<ComingPage title="Dashboard" step={12} />} />
           <Route path="/cpv-masters" element={<CpvMasters />} />
+          <Route path="/cpv-masters/:id/cases" element={<Cases />} />
+          <Route path="/cpv-masters/:id/cases/:caseId" element={<Cases />} />
           <Route path="/reports" element={<ComingPage title="Reports" step={13} />} />
           <Route element={<AdminOnly />}>
             <Route path="/processes" element={<Processes />} />

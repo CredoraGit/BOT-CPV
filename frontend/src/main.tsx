@@ -7,6 +7,7 @@ import '@fontsource/jost/500.css';
 import '@fontsource/jost/600.css';
 import './styles/index.css';
 import './styles/forms.css';
+import './styles/cases.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

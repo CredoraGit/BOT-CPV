@@ -115,7 +115,8 @@ class World:
             "Mobile": f"05000000{ending}",
             "Card": "Platinum",
             "Agent": "A-7",
-            "Email": email,
+            # An empty value arrives as an empty text.
+            "Email": email or "",
         }
         case = cases.receive(self.db, self.client, data, None).case
         self.db.commit()

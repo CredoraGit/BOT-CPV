@@ -36,7 +36,7 @@
 | R1 | Verified rate = successes / final cases. With D1, the only final statuses *are* successes, so it would always show 100% | Verified rate = verified / **received**, as the design calculates it |
 | R2 | Submission ID unique across the whole platform. Microsoft Forms numbers responses 1, 2, 3... separately for each form, so two banks' forms would clash and leads would be lost | Unique per **process + CPV Master + submission ID** |
 | R3 | Masked fields encrypted, but the mobile and email were also kept in plain columns | All copies of mobile and email are encrypted. Search uses a protected fingerprint of the number |
-| R4 | Searching encrypted fields is not possible with the planned index | Unmasked fields: partial search. Masked fields, mobile and email: full exact value only |
+| R4 | Searching encrypted fields is not possible with the planned index | Protected fingerprints per field, so no readable text is stored. Values the person may see: beginning of words. Hidden values: full exact value only, and not at all when 8 characters or shorter, because those could be guessed by trying |
 | R5 | The call transcript can contain masked values spoken aloud | Masked-field values and long digit sequences are hidden in transcripts and failure reasons for users without View masked data. Values spoken in words cannot be caught reliably |
 | R6 | "Last 4 characters" shows most of a short value (a salary of 18,500) | Values of 8 characters or fewer are hidden completely. Emails show the first letter and the domain, as in the design |
 
@@ -289,10 +289,10 @@ Settings not shown on screen live in `.env` with safe defaults: max concurrent c
 ### Cases (deleted after 90 days)
 | Table | Main fields |
 |---|---|
-| `cases` | case_no, process_id, cpv_master_id, submission_id, field_values (JSONB; masked values encrypted), **mobile and email (encrypted) + fingerprints for search, search_text (unmasked values only)**, status, review_reason, failure_reason, failed_step, dnc_status, call_status, disposition, email_status, round_no, calls_in_round, reinitiation_count, next_action_at, version, inserted_at, call_initiated_at, closed_at |
+| `cases` | case_no, process_id, cpv_master_id, submission_id, field_values (JSONB; masked values encrypted), **mobile and email (encrypted) + fingerprints for search, search_tokens (fingerprints)**, status, review_reason, failure_reason, failed_step, dnc_status, call_status, disposition, email_status, round_no, calls_in_round, reinitiation_count, next_action_at, version, inserted_at, call_initiated_at, closed_at |
 | `case_events` | case_id, time, from_status, to_status, event_type, reason, triggered_by, details. Drives **History**, the report timeline and the activity ticker |
-| `case_edits` | case_id, user_id, field, old_value, new_value (encrypted), time |
-| **`case_comments`** | case_id, user_id, round_no, comment, time |
+| `case_edits` | event_id, field, old_value, new_value (encrypted). The event holds who and when |
+| **`case_comments`** | event_id, comment (encrypted) |
 | `dnc_checks` | case_id, mobile fingerprint, result, checked_at |
 | `bot_call_attempts` | case_id, round_no, attempt_no, vendor_call_id, state, **call_outcome**, disposition, failure_reason, requested_at, connected_at, completed_at, duration_sec |
 | `transcripts` | bot_call_attempt_id, content (encrypted) |
@@ -309,7 +309,7 @@ Settings not shown on screen live in `.env` with safe defaults: max concurrent c
 
 **Protections in the database itself**
 - Unique: process + CPV Master + submission ID; case + round + attempt number; one *accepted* email per case + round; field name per CPV Master; one Email CPV API per process.
-- `version` on each case: if two people act on the same case, the second is told to refresh.
+- The round number works as the version of a case: if two people act on the same case, the second is told to reload.
 - The application's database user can only add to and read `audit_log`. Updates and deletes are refused.
 - *Limit:* someone with full administrator access to the database server could still alter it. Restrict that access, and keep off-server backups.
 - The encryption key lives in `.env`. **If it is lost, encrypted data cannot be recovered**, so keep a secure copy apart from the backups.

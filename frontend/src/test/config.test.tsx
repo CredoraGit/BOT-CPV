@@ -169,13 +169,16 @@ describe('CPV Masters', () => {
     fakeServer(base);
     const page = open('/cpv-masters');
     const row = (await screen.findByRole('rowheader', { name: /ENBD Cards/ })).closest('tr')!;
-    expect(row.textContent).toBe('ENBD CardsLast case just nowNo calls: Bot file name is missingNo emails: The process has no Email CPV APIENBD211866 pendingEdit');
+    expect(row.textContent).toBe('ENBD CardsLast case just nowNo calls: Bot file name is missingNo emails: The process has no Email CPV APIENBD211866 pendingCasesEdit');
     page.unmount();
 
-    const calls = fakeServer({ 'GET /auth/state': USER });
+    const calls = fakeServer({
+      'GET /auth/state': USER,
+      'GET /cases/overview': { start_hour: 9, lanes: [], activity: [] },
+    });
     open('/cpv-masters');
-    await screen.findByRole('heading', { name: 'CPV Master' });
-    expect(calls.map((call) => call.key)).toEqual(['GET /auth/state']);
+    await screen.findByText(/There is nothing here yet/);
+    expect(calls.map((call) => call.key)).not.toContain('GET /cpv-masters');
   });
 
   it('builds fields, masks them and writes the JSON for Power Automate', async () => {

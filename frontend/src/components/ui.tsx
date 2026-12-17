@@ -93,13 +93,16 @@ export function TextArea({ label, hint, star, className = '', ...input }: TextAr
 
 const TONES = {
   brand: 'bg-brand-soft text-brand',
+  info: 'bg-info-soft text-info',
   neutral: 'bg-surface-sunken text-ink-muted',
   success: 'bg-success-soft text-success',
   warning: 'bg-warning-soft text-warning',
   danger: 'bg-danger-soft text-danger',
 };
 
-export function Badge({ tone, children }: { tone: keyof typeof TONES; children: ReactNode }) {
+export type Tone = keyof typeof TONES;
+
+export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
     <span className={`inline-block rounded-pill px-2.5 whitespace-nowrap py-0.5 text-xs font-semibold ${TONES[tone]}`}>{children}</span>
   );

@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 10 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts). Not ready to put online yet.
+**Progress:** step 11 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA). Not ready to put online yet.
 
 ## Start it
 
@@ -126,6 +126,16 @@ The CPV Master list shows "No calls:" with the reason while something is missing
 | `BOT_REFUSED`, `BOT_NOT_REACHED` | The calling system did not take the call | No |
 | `BOT_UNCERTAIN` | No clear answer from the calling system | Possibly |
 | `BOT_NO_RESULT` | Accepted, but no result within 60 minutes | Probably |
+
+### Working on cases
+
+Users see the CPV Masters of their own processes. Admins open the same pages with **Cases** in the CPV Master list.
+
+- A case can only be changed in manual review. **Re-initiate call** saves the corrections and the comment, and starts a new round of calls.
+- Each case can be re-initiated `MAX_REINITIATIONS` times (3).
+- Masked fields can only be changed by an Admin.
+- The search finds case numbers, the beginning of words, and complete values. Hidden values are only found when typed completely; short hidden values (8 characters or fewer) are not found at all.
+- Opening a case is written to the audit log. Automatic refreshes are not.
 
 ### Tech errors
 

@@ -1,0 +1,179 @@
+.search-box.case-search {
+  flex-basis: 380px;
+  height: 44px;
+  background: #fff;
+}
+.chip {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: #fff;
+  font: 500 13px var(--font-display);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #fff;
+}
+.master-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 20px;
+  background: #fff;
+}
+.master-tabs a {
+  padding: 6px 16px;
+  border-radius: 999px;
+  font: 500 13px/20px var(--font-display);
+  transition: all 0.12s;
+}
+.master-tabs a[aria-current] {
+  background: var(--color-brand);
+  color: #fff;
+}
+.cases-layout {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+.case-table tbody tr {
+  cursor: pointer;
+}
+.hover-rows.case-table tbody tr.is-selected {
+  background: var(--color-brand-soft);
+}
+@media (max-width: 760px) {
+  .case-table th,
+  .case-table td {
+    padding: 12px 10px;
+  }
+  .case-table td span {
+    white-space: normal;
+  }
+}
+.case-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  scroll-margin: 16px;
+}
+/* On a narrow screen the chosen case comes first, so nobody has to scroll past the list. */
+@media (max-width: 1179px) {
+  .case-detail.is-open {
+    order: -1;
+  }
+  .case-detail:not(.is-open) {
+    display: none;
+  }
+}
+/* Enough room for the list and the case next to each other. */
+@media (min-width: 1180px) {
+  .cases-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(360px, 2fr);
+  }
+  .case-detail {
+    position: sticky;
+    top: 24px;
+    overflow-y: auto;
+    max-height: calc(100vh - 48px);
+  }
+}
+.case-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.input.case-input {
+  min-height: 36px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.transcript {
+  overflow-y: auto;
+  max-height: 160px;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--color-surface-sunken);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.history-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: #fff;
+  font: 500 13px var(--font-display);
+  cursor: pointer;
+}
+.history-button[aria-expanded='true'] {
+  background: var(--color-brand-soft);
+}
+.history-panel {
+  position: absolute;
+  z-index: 4;
+  top: 44px;
+  right: 0;
+  overflow-y: auto;
+  width: min(360px, 100%);
+  max-height: 420px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--shadow-overlay);
+}
+.history-line {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+.history-line:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--color-line);
+}
+.history-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 999px;
+}
+.tone-neutral {
+  background: var(--color-line-strong);
+}
+.tone-brand {
+  background: var(--color-brand);
+}
+.tone-info {
+  background: var(--color-info);
+}
+.tone-success {
+  background: var(--color-success);
+}
+.tone-warning {
+  background: var(--color-warning);
+}
+.tone-danger {
+  background: var(--color-danger);
+}

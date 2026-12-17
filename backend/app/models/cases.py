@@ -11,9 +11,10 @@ from sqlalchemy import (
     SmallInteger,
     String,
     UniqueConstraint,
+    func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.encryption import EncryptedJson, EncryptedText
@@ -68,6 +69,9 @@ class Case(Base):
             postgresql_where=text("next_action_at IS NOT NULL"),
         ),
         Index("ix_cases_cpv_master_id_inserted_at", "cpv_master_id", "inserted_at"),
+        Index("ix_cases_cpv_master_id_updated_at", "cpv_master_id", "updated_at"),
+        Index("ix_cases_updated_at", "updated_at"),
+        Index("ix_cases_search_tokens", "search_tokens", postgresql_using="gin"),
     )
 
     # The case number on screen is CPV-10001, CPV-10002, ...
@@ -85,6 +89,10 @@ class Case(Base):
     status: Mapped[str] = mapped_column(String(30))
     review_reason: Mapped[str | None] = mapped_column(String(30))
     inserted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The last change of status.
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Fingerprints that make the encrypted values searchable (see services/case_search.py).
+    search_tokens: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), server_default="{}")
 
     # When the worker must look at the case again. Empty: nothing happens by itself.
     next_action_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -95,7 +103,7 @@ class Case(Base):
     # Recognises the number without decrypting it.
     mobile_fingerprint: Mapped[str | None] = mapped_column(String(64))
     dnc_status: Mapped[str | None] = mapped_column(String(20))
-    # Re-initiating starts a new round (step 11).
+    # Re-initiating from manual review starts a new round.
     round_no: Mapped[int] = mapped_column(SmallInteger, server_default="1")
 
     events: Mapped[list["CaseEvent"]] = relationship(
@@ -128,3 +136,36 @@ class CaseEvent(Base):
     reason: Mapped[str | None] = mapped_column(String(30))
     triggered_by: Mapped[str] = mapped_column(String(200))
     details: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+
+    # Filled when a person corrected and re-initiated the case.
+    edits: Mapped[list["CaseEdit"]] = relationship(
+        order_by="CaseEdit.id", cascade="all, delete-orphan", passive_deletes=True
+    )
+    comment: Mapped["CaseComment | None"] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class CaseEdit(Base):
+    """One corrected field. The event holds who did it and when."""
+
+    __tablename__ = "case_edits"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("case_events.id", ondelete="CASCADE"), index=True
+    )
+    field: Mapped[str] = mapped_column(String(100))
+    old_value: Mapped[str] = mapped_column(EncryptedText)
+    new_value: Mapped[str] = mapped_column(EncryptedText)
+
+
+class CaseComment(Base):
+    """The answer to "What did you fix?"."""
+
+    __tablename__ = "case_comments"
+
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("case_events.id", ondelete="CASCADE"), primary_key=True
+    )
+    content: Mapped[str] = mapped_column(EncryptedText)

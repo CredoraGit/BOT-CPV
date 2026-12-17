@@ -4,7 +4,7 @@ import { useAuth } from '../auth';
 import { SmallLockIcon } from '../components/icons';
 import { Badge, ButtonLink, ErrorNote } from '../components/ui';
 import { useLoad } from '../useLoad';
-import { ComingPage } from './ComingPage';
+import { MyMasters } from './MyMasters';
 
 export type FieldType = 'TEXT' | 'MOBILE' | 'EMAIL' | 'CUSTOMER_NAME' | 'REFERENCE';
 
@@ -78,7 +78,7 @@ const SAMPLE = {
 };
 
 export function CpvMasters() {
-  return useAuth().user.is_admin ? <AdminList /> : <ComingPage title="CPV Master" step={11} />;
+  return useAuth().user.is_admin ? <AdminList /> : <MyMasters />;
 }
 
 function AdminList() {
@@ -159,7 +159,10 @@ function MasterTable({ masters }: { masters: Master[] }) {
             <td>
               <ReviewBadge master={master} />
             </td>
-            <td className="text-right">
+            <td className="text-right whitespace-nowrap">
+              <Link className="text-link mr-4" to={`/cpv-masters/${master.id}/cases`} aria-label={`Cases of ${master.name}`}>
+                Cases
+              </Link>
               <Link className="text-link" to={`/cpv-masters/${master.id}`} aria-label={`Edit ${master.name}`}>
                 Edit
               </Link>

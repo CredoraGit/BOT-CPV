@@ -79,6 +79,7 @@ class FailedCase:
     id: int
     number: str
     process_name: str
+    master_id: int
     master_name: str
     reason: str
     failed_since: datetime
@@ -124,11 +125,12 @@ def newest_cases(db: Session) -> list[FailedCase]:
             id=case.id,
             number=case.number,
             process_name=process,
+            master_id=case.cpv_master_id,
             master_name=master,
             reason=REASONS.get(case.failure_reason, case.failure_reason),
             failed_since=failed_since,
-            maybe_contacted=case.failure_reason in MAYBE_CONTACTED,
-            result_arrived_late=_late_result(db, case) is not None,
+            maybe_contacted=maybe_contacted(db, case),
+            result_arrived_late=late_result(db, case) is not None,
         )
         for case, process, master, failed_since in rows
     ]
@@ -177,7 +179,7 @@ def _restart(
             actor_of(admin),
             AuditAction.CASE_REINITIATED,
             entity_type="case",
-            entity_id=case.id,
+            entity_id=case.number,
             process_id=case.process_id,
             ip=ip,
         )
@@ -185,7 +187,7 @@ def _restart(
 
 
 def _restart_one(db: Session, case: Case, actor: Actor) -> None:
-    attempt = _late_result(db, case)
+    attempt = late_result(db, case)
     if attempt is not None:
         # The result came after all, so the customer does not have to be called again.
         apply_result(db, case, attempt, actor)
@@ -204,7 +206,12 @@ def _next_step(db: Session, case: Case) -> CaseStatus:
     return CaseStatus.EMAIL_CPV_QUEUED
 
 
-def _late_result(db: Session, case: Case) -> BotCallAttempt | None:
+def maybe_contacted(db: Session, case: Case) -> bool:
+    """Restarting could contact the customer a second time."""
+    return case.failure_reason in MAYBE_CONTACTED and late_result(db, case) is None
+
+
+def late_result(db: Session, case: Case) -> BotCallAttempt | None:
     if case.failure_reason not in ("BOT_UNCERTAIN", "BOT_NO_RESULT"):
         return None
     attempt = db.scalar(

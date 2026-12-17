@@ -113,6 +113,17 @@ export const SmallLockIcon = () => (
     <path d="M8 10V7a4 4 0 0 1 8 0v3" />
   </Icon>
 );
+export const HistoryIcon = () => (
+  <Icon size={16} stroke={1.8}>
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+    <path d="M3 3v5h5M12 7v5l3 2" />
+  </Icon>
+);
+export const ChevronIcon = () => (
+  <Icon size={14} stroke={2}>
+    <path d="M6 9l6 6 6-6" />
+  </Icon>
+);
 export const DragIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     {[6, 12, 18].map((y) => (

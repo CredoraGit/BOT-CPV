@@ -67,6 +67,8 @@ class Settings(DatabaseSettings):
     # No result after this time: tech error.
     bot_result_minutes: int = Field(60, ge=1, le=1440)
     max_calls_per_process: int = Field(10, ge=1, le=1000)
+    # How often one case can be corrected and called again.
+    max_reinitiations: int = Field(3, ge=0, le=20)
 
     # Alerts to IT. Without a host, sender and recipient, alerts are only shown on screen.
     smtp_host: str = ""

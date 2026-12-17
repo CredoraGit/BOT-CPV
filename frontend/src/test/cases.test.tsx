@@ -1,0 +1,188 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import { shortTime } from '../pages/CaseTable';
+import { linePath } from '../pages/MyMasters';
+import { open } from './open';
+import { ADMIN, Refusal, USER, fakeServer } from './server';
+
+const ROW = {
+  id: 10422,
+  number: 'CPV-10422',
+  master_id: 1,
+  master_name: 'ENBD Cards',
+  process_name: 'ENBD',
+  name: 'Omar Example',
+  reference: 'APP-1',
+  mobile: '•••••• 4821',
+  status: { label: 'CPV failed — review', tone: 'warning' },
+  updated_at: new Date().toISOString(),
+};
+const LIST = { total: 1, page_size: 50, cases: [ROW] };
+const TABS = {
+  name: 'ENBD Cards',
+  process_name: 'ENBD',
+  masters: [
+    { id: 1, name: 'ENBD Cards' },
+    { id: 2, name: 'ENBD Loans' },
+  ],
+};
+const CASE = {
+  id: 10422,
+  number: 'CPV-10422',
+  master_id: 1,
+  name: 'Omar Example',
+  reference: 'APP-1',
+  status: ROW.status,
+  in_review: true,
+  round_no: 2,
+  max_reinitiations: 3,
+  not_allowed_because: null,
+  needs_admin_for_masked: true,
+  tech_error: null,
+  failure_reason: 'Date of birth did not match.',
+  fields: [
+    { name: 'Mobile', value: '•••••• 4821', masked: true, editable: false },
+    { name: 'Product', value: 'Platinum', masked: false, editable: true },
+  ],
+  transcript: 'Bot: Hello',
+  history: [
+    {
+      at: ROW.updated_at,
+      by: 'QA',
+      title: 'Call re-initiated — DNC check',
+      tone: 'brand',
+      notes: [],
+      edits: [{ field: 'Product', old: 'Gold', new: 'Platinum' }],
+      comment: 'Was wrong',
+    },
+  ],
+};
+const figures = {
+  received: 12,
+  verified: 8,
+  in_progress: 3,
+  to_review: 1,
+  tech_errors: 0,
+  received_per_hour: [4, 8],
+  verified_per_hour: [2, 6],
+};
+const OVERVIEW = {
+  start_hour: 9,
+  lanes: [
+    { process_id: 1, process_name: 'ENBD', masked_hidden: true, masters: [{ id: 1, name: 'ENBD Cards', figures }] },
+  ],
+  activity: [{ id: 10422, text: 'CPV-10422 · ENBD Cards · Queued', tone: 'info' }],
+};
+const server = (replies = {}, user: unknown = USER) =>
+  fakeServer({
+    'GET /auth/state': user,
+    'GET /cases/masters/1': TABS,
+    'POST /cases/search': LIST,
+    'GET /cases/10422': CASE,
+    'GET /cases/overview': OVERVIEW,
+    ...replies,
+  });
+const PATH = '/cpv-masters/1/cases';
+
+describe('CPV Master for users', () => {
+  it('shows the figures and opens the cases', async () => {
+    server();
+    open('/cpv-masters');
+    const card = await screen.findByRole('link', { name: 'Open cases of ENBD Cards' });
+    expect(card.textContent).toContain('12TODAY');
+    expect(screen.getByText('Masked fields hidden')).toBeTruthy();
+    await userEvent.click(card);
+    expect(await screen.findByRole('link', { name: 'CPV-10422' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'ENBD Cards' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('searches all cases without putting the text in an address', async () => {
+    const calls = server();
+    open('/cpv-masters');
+    await userEvent.type(await screen.findByLabelText('Search all my cases'), 'omar');
+    expect(await screen.findByRole('link', { name: 'CPV-10422' })).toBeTruthy();
+    const search = calls.filter((call) => call.key === 'POST /cases/search').at(-1)!;
+    expect(search.body).toEqual({ master_id: null, filter: 'all', text: 'omar', page: 0 });
+    expect(calls.some((call) => call.key.includes('omar'))).toBe(false);
+  });
+
+  it('draws one point per hour', () => {
+    expect(linePath([0, 10], 10)).toBe('M0.0 102.0 L300.0 8.0');
+    expect(linePath([5], 10)).toBe('M0.0 55.0 L300.0 55.0');
+  });
+});
+
+describe('Cases', () => {
+  it('filters by status', async () => {
+    const calls = server();
+    open(PATH);
+    await userEvent.click(await screen.findByRole('button', { name: 'Manual review' }));
+    await waitFor(() => expect(calls.at(-1)!.body?.filter).toBe('review'));
+    expect(screen.getByRole('button', { name: 'Manual review' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('sends only what was changed, with the comment and the round', async () => {
+    const calls = server({ 'POST /cases/10422/reinitiate': undefined });
+    open(`${PATH}/10422`);
+    const product = await screen.findByLabelText<HTMLInputElement>('Product');
+    expect(screen.getByLabelText<HTMLInputElement>(/Mobile/).readOnly).toBe(true);
+    expect(screen.getByText('Ask an Admin to correct masked fields.')).toBeTruthy();
+    expect(screen.getByText(/Re-initiated 1 of 3 times/)).toBeTruthy();
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Re-initiate call' });
+    expect(button.disabled).toBe(true);
+
+    await userEvent.clear(product);
+    await userEvent.type(product, 'Gold');
+    await userEvent.type(screen.getByLabelText(/What did you fix/), 'Wrong card');
+    await userEvent.click(button);
+    expect(await screen.findByText('The call was re-initiated.')).toBeTruthy();
+    expect(calls.find((call) => call.key.endsWith('/reinitiate'))!.body).toEqual({
+      round_no: 2,
+      values: { Product: 'Gold' },
+      comment: 'Wrong card',
+    });
+    const history = screen.getByRole('region', { name: 'History' });
+    expect(within(history).getByText(/Gold → Platinum/)).toBeTruthy();
+    expect(within(history).getByText('“Was wrong”')).toBeTruthy();
+  });
+
+  it('keeps what was typed when the server refuses it', async () => {
+    server({ 'POST /cases/10422/reinitiate': new Refusal(400, 'Someone else has already changed this case.') });
+    open(`${PATH}/10422`);
+    await userEvent.type(await screen.findByLabelText(/What did you fix/), 'Fixed');
+    await userEvent.click(screen.getByRole('button', { name: 'Re-initiate call' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Someone else');
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/What did you fix/).value).toBe('Fixed');
+  });
+
+  it('is read-only outside manual review', async () => {
+    const fields = CASE.fields.map((field) => ({ ...field, editable: false }));
+    server({ 'GET /cases/10422': { ...CASE, in_review: false, fields } });
+    open(`${PATH}/10422`);
+    expect((await screen.findByLabelText<HTMLInputElement>('Product')).readOnly).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Re-initiate call' })).toBeNull();
+  });
+
+  it('lets only Admins re-initiate a tech error', async () => {
+    const tech_error = { reason: 'The calling system could not be reached', maybe_contacted: true };
+    const data = { ...CASE, in_review: false, failure_reason: null, tech_error };
+    server({ 'GET /cases/10422': data });
+    const page = open(`${PATH}/10422`);
+    expect(await screen.findByText(/An Admin then re-initiates/)).toBeTruthy();
+    page.unmount();
+
+    server({ 'GET /cases/10422': data }, ADMIN);
+    open(`${PATH}/10422`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Re-initiate' }));
+    expect(screen.getByRole('dialog').textContent).toContain('may already have been contacted');
+  });
+
+  it('shows times of today short, and always in Dubai time', () => {
+    const now = new Date('2026-12-17T12:00:00Z');
+    expect(shortTime('2026-12-17T06:18:00Z', now)).toBe('10:18');
+    expect(shortTime('2026-12-16T21:30:00Z', now)).toBe('01:30');
+    expect(shortTime('2026-12-16T06:18:00Z', now)).toBe('16 Dec, 10:18');
+  });
+});

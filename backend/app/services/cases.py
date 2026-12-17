@@ -25,6 +25,7 @@ from app.models import (
 )
 from app.services.api_clients import actor_of
 from app.services.audit import SYSTEM, AuditAction, record
+from app.services.case_search import tokens_for
 from app.workflow.status import move
 
 ROUTING = ("process", "cpv_master", "submission_id")
@@ -56,10 +57,10 @@ def parse_body(body: bytes) -> dict[str, str]:
         raise RequestRefused(400, "The body is not valid JSON.") from None
     if not isinstance(data, dict):
         raise RequestRefused(422, "The body must be one JSON object: { ... }.")
-    return {_clean(name): _as_text(_clean(name), value) for name, value in data.items()}
+    return {clean(name): _as_text(clean(name), value) for name, value in data.items()}
 
 
-def _clean(text: str) -> str:
+def clean(text: str) -> str:
     """Removes characters that cannot be stored or shown."""
     text = text.encode("utf-8", "replace").decode()
     return "".join(char for char in text if char.isprintable() or char in "\n\t").strip()
@@ -72,7 +73,7 @@ def _as_text(name: str, value: Any) -> str:
         return "Yes" if value else "No"
     if not isinstance(value, str):
         raise RequestRefused(422, f'"{name[:100]}" must be a text, not a list or object.')
-    value = _clean(value)
+    value = clean(value)
     if len(value) > MAX_VALUE:
         raise RequestRefused(422, f'"{name[:100]}" is longer than {MAX_VALUE} characters.')
     return value
@@ -170,12 +171,12 @@ def receive(db: Session, client: ApiClient, data: dict[str, str], ip: str | None
     return result
 
 
-def _new_case(
-    master: CpvMaster, fields: dict[str, CpvMasterField], values: dict[str, str], submission: str
-) -> Received:
+def set_values(case: Case, fields: dict[str, CpvMasterField], values: dict[str, str]) -> list[str]:
+    """Saves the values, ready for calls, emails and search. Returns the names of invalid ones."""
+
     def contact(type_: FieldType, normalise) -> str | None:
         name = next((name for name, f in fields.items() if f.field_type == type_), None)
-        if name is None or not values[name]:
+        if name is None or not values.get(name):
             return None
         value = normalise(values[name])
         if value is None:
@@ -183,15 +184,23 @@ def _new_case(
         return value
 
     invalid: list[str] = []
+    case.field_values = values
+    case.search_tokens = tokens_for(values)
+    case.mobile = contact(FieldType.MOBILE, normalise_mobile)
+    case.email = contact(FieldType.EMAIL, normalise_email)
+    return invalid
+
+
+def _new_case(
+    master: CpvMaster, fields: dict[str, CpvMasterField], values: dict[str, str], submission: str
+) -> Received:
     case = Case(
         process_id=master.process_id,
         cpv_master_id=master.id,
         submission_id=submission,
-        field_values=values,
-        mobile=contact(FieldType.MOBILE, normalise_mobile),
-        email=contact(FieldType.EMAIL, normalise_email),
         inserted_at=clock.now(),
     )
+    invalid = set_values(case, fields, values)
     missing = [name for name, value in values.items() if not value]
     return Received(case, True, missing, invalid)
 

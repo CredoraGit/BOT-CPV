@@ -27,6 +27,7 @@ class CaseOut(BaseModel):
     id: int
     number: str
     process_name: str
+    master_id: int
     master_name: str
     reason: str
     failed_since: datetime

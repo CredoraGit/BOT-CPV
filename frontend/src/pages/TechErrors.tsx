@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 
 import { api, errorMessage } from '../api';
 import { Badge, Breadcrumb, Button, Dialog, ErrorNote } from '../components/ui';
@@ -23,6 +24,7 @@ interface FailedCase {
   failed_since: string;
   maybe_contacted: boolean;
   result_arrived_late: boolean;
+  master_id: number;
 }
 
 interface Page {
@@ -32,9 +34,10 @@ interface Page {
   alerts_ready: boolean;
 }
 
-type Choice = { group: Group } | { item: FailedCase };
+type ItemChoice = Pick<FailedCase, 'id' | 'number' | 'maybe_contacted'>;
+type Choice = { group: Group } | { item: ItemChoice };
 
-/** For Admins. Step 11 also shows these cases on the Cases screen. */
+/** For Admins. The same cases are also on the Cases screen. */
 export function TechErrors() {
   const { data, error, reload } = useLoad<Page>('/tech-errors');
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -162,7 +165,11 @@ function CaseTable({ cases, total, onRestart }: CaseTableProps) {
         <tbody>
           {cases.map((item) => (
             <tr key={item.id}>
-              <th scope="row" className="font-semibold whitespace-nowrap">{item.number}</th>
+              <th scope="row" className="whitespace-nowrap">
+                <Link className="text-link" to={`/cpv-masters/${item.master_id}/cases/${item.id}?status=tech`}>
+                  {item.number}
+                </Link>
+              </th>
               <td>
                 {item.master_name}
                 <div className="text-xs text-ink-muted">{item.process_name}</div>
@@ -172,7 +179,7 @@ function CaseTable({ cases, total, onRestart }: CaseTableProps) {
                 {item.result_arrived_late && (
                   <div className="mt-0.5 text-xs text-ink-muted">The call result arrived later and will be used.</div>
                 )}
-                {item.maybe_contacted && !item.result_arrived_late && (
+                {item.maybe_contacted && (
                   <div className="mt-0.5 text-xs font-medium text-warning">Customer may already have been contacted</div>
                 )}
               </td>
@@ -201,7 +208,7 @@ interface ConfirmProps {
   onDone: (message: string) => void;
 }
 
-function ConfirmDialog({ choice, onClose, onDone }: ConfirmProps) {
+export function ConfirmDialog({ choice, onClose, onDone }: ConfirmProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const group = 'group' in choice ? choice.group : null;
@@ -210,7 +217,6 @@ function ConfirmDialog({ choice, onClose, onDone }: ConfirmProps) {
     ? group.maybe_contacted > 0 &&
       `${plural(group.maybe_contacted, 'customer')} may already have been contacted and could be contacted again.`
     : item?.maybe_contacted &&
-      !item.result_arrived_late &&
       'The customer may already have been contacted and could be contacted again.';
 
   const restart = async () => {

@@ -14,6 +14,7 @@ const PAGE = {
   cases: [
     {
       id: 10007,
+      master_id: 1,
       number: 'CPV-10007',
       process_name: 'ENBD',
       master_name: 'ENBD Cards',

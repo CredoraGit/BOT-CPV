@@ -5,7 +5,7 @@ from app.models import Case, CaseEvent, CaseStatus, ReviewReason
 from app.services.audit import Actor
 
 S = CaseStatus
-# Every other move is refused. Step 11 adds manual review, phase 2 adds email results.
+# Every other move is refused. Phase 2 adds email results.
 ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
     None: {S.RECEIVED},
     S.RECEIVED: {S.MANUAL_REVIEW, S.DNC_CHECK, S.BOT_CALL_QUEUED},
@@ -20,6 +20,8 @@ ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
     },
     S.CPV_CALL_FAILED: {S.BOT_CALL_QUEUED},
     S.EMAIL_CPV_QUEUED: {S.EMAIL_CPV_SENT, S.MANUAL_REVIEW, S.TECH_ERROR},
+    # Corrected and re-initiated by a person.
+    S.MANUAL_REVIEW: {S.DNC_CHECK, S.BOT_CALL_QUEUED},
     # Restarted by an Admin: the failed step again, or the late call result is used after all.
     S.TECH_ERROR: {
         S.DNC_CHECK,
@@ -39,7 +41,7 @@ def move(
     *,
     reason: str | None = None,
     details: dict | None = None,
-) -> None:
+) -> CaseEvent:
     """`reason` is needed for MANUAL_REVIEW (a ReviewReason) and TECH_ERROR."""
     current = CaseStatus(case.status) if case.status else None
     if to not in ALLOWED.get(current, set()):
@@ -48,13 +50,14 @@ def move(
     case.review_reason = ReviewReason(reason) if to is S.MANUAL_REVIEW else None
     case.failure_reason = reason if to is S.TECH_ERROR else None
     case.tries = 0
-    case.events.append(
-        CaseEvent(
-            occurred_at=clock.now(),
-            from_status=current,
-            to_status=to,
-            reason=reason,
-            triggered_by=actor.name,
-            details=details,
-        )
+    case.updated_at = clock.now()
+    event = CaseEvent(
+        occurred_at=case.updated_at,
+        from_status=current,
+        to_status=to,
+        reason=reason,
+        triggered_by=actor.name,
+        details=details,
     )
+    case.events.append(event)
+    return event

@@ -1,0 +1,323 @@
+"""What people see of a case. Every value passes through here, so masking has one place."""
+
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.core import clock
+from app.core.masking import mask, redact_text
+from app.models import (
+    AttemptState,
+    BotCallAttempt,
+    Case,
+    CaseEvent,
+    CaseStatus,
+    CpvMaster,
+    FieldType,
+    ReviewReason,
+    Transcript,
+)
+from app.services.access import Access
+from app.services.case_history import describe, notes
+from app.services.case_search import matches
+
+S = CaseStatus
+PAGE_SIZE = 50
+ACTIVITY = 8
+IN_PROGRESS = (
+    S.RECEIVED,
+    S.DNC_CHECK,
+    S.BOT_CALL_QUEUED,
+    S.BOT_CALL_IN_PROGRESS,
+    S.CPV_CALL_FAILED,
+    S.EMAIL_CPV_QUEUED,
+    S.EMAIL_CPV_SENT,
+)
+VERIFIED = (S.CPV_SUCCESS, S.EMAIL_CPV_SUCCESS)
+# The buttons above the case list (plan, section 1.1).
+FILTERS: dict[str, Sequence[CaseStatus]] = {
+    "all": (),
+    "progress": IN_PROGRESS,
+    "success": VERIFIED,
+    "review": (S.MANUAL_REVIEW,),
+    "retry": (S.CPV_CALL_FAILED,),
+    "email": (S.EMAIL_CPV_QUEUED, S.EMAIL_CPV_SENT),
+    "tech": (S.TECH_ERROR,),
+}
+LABELS = {
+    S.RECEIVED: ("Received", "info"),
+    S.DNC_CHECK: ("Checking DNC", "info"),
+    S.BOT_CALL_QUEUED: ("Queued", "info"),
+    S.BOT_CALL_IN_PROGRESS: ("Bot calling", "info"),
+    S.CPV_CALL_FAILED: ("Call failed — retry", "brand"),
+    S.EMAIL_CPV_QUEUED: ("Email CPV queued", "info"),
+    S.EMAIL_CPV_SENT: ("Email CPV sent", "info"),
+    S.TECH_ERROR: ("Tech error", "danger"),
+    S.CPV_SUCCESS: ("CPV success", "success"),
+    S.EMAIL_CPV_SUCCESS: ("Email CPV success", "success"),
+}
+REVIEW_LABELS = {
+    ReviewReason.INVALID_DATA: "Invalid data — review",
+    ReviewReason.CPV_FAILED: "CPV failed — review",
+    ReviewReason.NO_EMAIL: "No email — review",
+}
+
+
+@dataclass(frozen=True)
+class Status:
+    label: str
+    tone: str
+
+
+@dataclass(frozen=True)
+class Row:
+    id: int
+    number: str
+    master_id: int
+    master_name: str
+    process_name: str
+    name: str
+    reference: str
+    mobile: str
+    status: Status
+    updated_at: datetime
+
+
+# --- List ------------------------------------------------------------------------------------
+
+
+def statuses(db: Session, cases: Sequence[Case], masters: dict[int, CpvMaster]) -> list[Status]:
+    """Retries also show their number, such as "retry 1/2"."""
+    retrying = [case.id for case in cases if case.status == S.CPV_CALL_FAILED]
+    calls: dict[int, int] = {}
+    if retrying:
+        query = (
+            select(BotCallAttempt.case_id, func.count())
+            .join(Case, Case.id == BotCallAttempt.case_id)
+            .where(
+                Case.id.in_(retrying),
+                BotCallAttempt.round_no == Case.round_no,
+                BotCallAttempt.state != AttemptState.NOT_PLACED,
+            )
+            .group_by(BotCallAttempt.case_id)
+        )
+        calls = {case_id: count for case_id, count in db.execute(query)}
+
+    def status(case: Case) -> Status:
+        if case.status == S.MANUAL_REVIEW:
+            return Status(REVIEW_LABELS[ReviewReason(case.review_reason)], "warning")
+        label, tone = LABELS[CaseStatus(case.status)]
+        if case.status == S.CPV_CALL_FAILED:
+            label += f" {calls.get(case.id, 1)}/{masters[case.cpv_master_id].process.retry_count}"
+        return Status(label, tone)
+
+    return [status(case) for case in cases]
+
+
+def value_of(case: Case, master: CpvMaster, type_: FieldType, access: Access) -> str:
+    field = next((f for f in master.fields if f.field_type == type_), None)
+    if field is None:
+        return ""
+    value = case.field_values.get(field.name, "")
+    return value if access.sees(field, case.process_id) else mask(value)
+
+
+def rows(
+    db: Session, access: Access, masters: dict[int, CpvMaster], cases: Sequence[Case]
+) -> list[Row]:
+    def row(case: Case, status: Status) -> Row:
+        master = masters[case.cpv_master_id]
+        return Row(
+            id=case.id,
+            number=case.number,
+            master_id=master.id,
+            master_name=master.name,
+            process_name=master.process.name,
+            name=value_of(case, master, FieldType.CUSTOMER_NAME, access),
+            reference=value_of(case, master, FieldType.REFERENCE, access),
+            mobile=value_of(case, master, FieldType.MOBILE, access),
+            status=status,
+            updated_at=case.updated_at,
+        )
+
+    return [row(*pair) for pair in zip(cases, statuses(db, cases, masters), strict=True)]
+
+
+def search(
+    db: Session, access: Access, masters: Iterable[CpvMaster], filter_: str, text: str, page: int
+) -> tuple[int, list[Row]]:
+    """One page of the cases of these masters, the last changed first, and how many there are."""
+    by_id = {master.id: master for master in masters}
+    where = [Case.cpv_master_id.in_(by_id)]
+    if FILTERS[filter_]:
+        where.append(Case.status.in_(FILTERS[filter_]))
+    if text.strip():
+        seen = [(m, access.processes[m.process_id]) for m in by_id.values()]
+        # Found first and sorted afterwards. Otherwise PostgreSQL may read all cases by date.
+        found = select(Case.id).where(*where, matches(seen, text)).cte("found")
+        where = [Case.id.in_(select(found.prefix_with("MATERIALIZED").c.id))]
+    total = db.scalar(select(func.count()).select_from(Case).where(*where))
+    cases = db.scalars(
+        select(Case)
+        .where(*where)
+        .order_by(Case.updated_at.desc(), Case.id.desc())
+        .limit(PAGE_SIZE)
+        .offset(page * PAGE_SIZE)
+    ).all()
+    return total, rows(db, access, by_id, cases)
+
+
+def latest(db: Session, access: Access, masters: Iterable[CpvMaster]) -> list[Row]:
+    """Today's last changes, for the line with recent activity."""
+    by_id = {master.id: master for master in masters}
+    cases = db.scalars(
+        select(Case)
+        .where(Case.cpv_master_id.in_(by_id), Case.updated_at >= clock.start_of_today())
+        .order_by(Case.updated_at.desc(), Case.id.desc())
+        .limit(ACTIVITY)
+    ).all()
+    return rows(db, access, by_id, cases)
+
+
+# --- One case --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Edit:
+    field: str
+    old: str
+    new: str
+
+
+@dataclass(frozen=True)
+class HistoryLine:
+    at: datetime
+    by: str
+    title: str
+    tone: str
+    notes: list[str]
+    edits: list[Edit]
+    comment: str | None
+
+
+class CaseView:
+    """One case as this person may see it."""
+
+    def __init__(self, db: Session, access: Access, case: Case, master: CpvMaster) -> None:
+        self.db, self.case = db, case
+        self.sees_masked = access.processes[case.process_id]
+        self.masked = {field.name for field in master.all_fields if field.is_masked}
+        self.events = db.scalars(
+            select(CaseEvent)
+            .where(CaseEvent.case_id == case.id)
+            .options(selectinload(CaseEvent.edits), selectinload(CaseEvent.comment))
+            .order_by(CaseEvent.id)
+        ).all()
+
+    def value(self, field: str, value: str) -> str:
+        return mask(value) if field in self.masked and not self.sees_masked else value
+
+    def redact(self, text: str | None) -> str | None:
+        """Free text can repeat masked values, also ones that have been corrected since."""
+        if self.sees_masked:
+            return text
+        hidden = [value for name, value in self.case.field_values.items() if name in self.masked]
+        for edit in (edit for event in self.events for edit in event.edits):
+            if edit.field in self.masked:
+                hidden += [edit.old_value, edit.new_value]
+        return redact_text(text, hidden)
+
+    def last_result(self) -> tuple[str | None, str | None]:
+        """Failure reason and transcript of the last call that has a result."""
+        found = self.db.execute(
+            select(BotCallAttempt.failure_reason, Transcript.content)
+            .outerjoin(Transcript)
+            .where(BotCallAttempt.case_id == self.case.id, BotCallAttempt.result_at.is_not(None))
+            .order_by(BotCallAttempt.id.desc())
+            .limit(1)
+        ).first()
+        reason, transcript = found or (None, None)
+        return self.redact(reason), self.redact(transcript)
+
+    def history(self) -> list[HistoryLine]:
+        """The newest first."""
+        return [self._line(event) for event in reversed(self.events)]
+
+    def _line(self, event: CaseEvent) -> HistoryLine:
+        title, tone = describe(event)
+        return HistoryLine(
+            at=event.occurred_at,
+            by=event.triggered_by,
+            title=title,
+            tone=tone,
+            notes=notes(event),
+            edits=[
+                Edit(e.field, self.value(e.field, e.old_value), self.value(e.field, e.new_value))
+                for e in event.edits
+            ],
+            comment=self.redact(event.comment.content) if event.comment else None,
+        )
+
+
+# --- CPV Master page -------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Figures:
+    """Received and verified count today. The others count all open cases, also older ones."""
+
+    received: int
+    verified: int
+    in_progress: int
+    to_review: int
+    tech_errors: int
+    # Per hour, the current hour last.
+    received_per_hour: list[int]
+    verified_per_hour: list[int]
+
+
+FIRST_HOUR = 9
+
+
+def figures(db: Session, master_ids: Sequence[int]) -> tuple[int, dict[int, Figures]]:
+    """The hour at which all charts start, and the figures per CPV Master."""
+    today = clock.start_of_today()
+    this_hour = clock.now().astimezone(clock.GST).hour
+
+    def per_hour(time, *conditions) -> Counter[tuple[int, int]]:
+        hour = func.extract("hour", func.timezone("Asia/Dubai", time)).label("hour")
+        query = (
+            select(Case.cpv_master_id, hour, func.count())
+            .where(Case.cpv_master_id.in_(master_ids), time >= today, *conditions)
+            .group_by(Case.cpv_master_id, hour)
+        )
+        return Counter({(master, int(h)): count for master, h, count in db.execute(query)})
+
+    received = per_hour(Case.inserted_at)
+    # Verified is final, so the last change is the moment of success.
+    verified = per_hour(Case.updated_at, Case.status.in_(VERIFIED))
+
+    def count(*status: CaseStatus):
+        return func.count().filter(Case.status.in_(status))
+
+    query = (
+        select(Case.cpv_master_id, count(*IN_PROGRESS), count(S.MANUAL_REVIEW), count(S.TECH_ERROR))
+        .where(Case.cpv_master_id.in_(master_ids), Case.status.not_in(VERIFIED))
+        .group_by(Case.cpv_master_id)
+    )
+    still_open = {master: counts for master, *counts in db.execute(query)}
+
+    used = [hour for _, hour in [*received, *verified]]
+    start = min([FIRST_HOUR, max(this_hour - 1, 0), *used])
+    hours = range(start, this_hour + 1)
+    result = {}
+    for master in master_ids:
+        came = [received[master, hour] for hour in hours]
+        done = [verified[master, hour] for hour in hours]
+        counts = still_open.get(master, (0, 0, 0))
+        result[master] = Figures(sum(came), sum(done), *counts, came, done)
+    return start, result
