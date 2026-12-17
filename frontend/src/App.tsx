@@ -6,6 +6,7 @@ import { ComingPage } from './pages/ComingPage';
 import { Cases } from './pages/Cases';
 import { CpvMasterEdit } from './pages/CpvMasterEdit';
 import { CpvMasters } from './pages/CpvMasters';
+import { Dashboard } from './pages/Dashboard';
 import { Processes } from './pages/Processes';
 import { ProcessEdit } from './pages/ProcessEdit';
 import { TechErrors } from './pages/TechErrors';
@@ -16,7 +17,7 @@ export function App() {
     <AuthGate>
       <Routes>
         <Route element={<AppShell />}>
-          <Route path="/dashboard" element={<ComingPage title="Dashboard" step={12} />} />
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/cpv-masters" element={<CpvMasters />} />
           <Route path="/cpv-masters/:id/cases" element={<Cases />} />
           <Route path="/cpv-masters/:id/cases/:caseId" element={<Cases />} />

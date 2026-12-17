@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 
+import { linePath } from '../components/chart';
 import { Badge, ErrorNote } from '../components/ui';
 import type { Tone } from '../components/ui';
 import { useLoad } from '../useLoad';
@@ -104,18 +105,6 @@ const WIDTH = 300;
 const HEIGHT = 110;
 const PAD = 8;
 
-/** A line through one value per hour. */
-export function linePath(values: number[], max: number): string {
-  const points = values.length === 1 ? [values[0]!, values[0]!] : values;
-  return points
-    .map((value, index) => {
-      const x = (index * WIDTH) / (points.length - 1);
-      const y = HEIGHT - PAD - (value / max) * (HEIGHT - 2 * PAD);
-      return `${index ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
-    .join(' ');
-}
-
 interface CardProps {
   id: number;
   name: string;
@@ -125,7 +114,8 @@ interface CardProps {
 
 function MasterCard({ id, name, figures, startHour }: CardProps) {
   const max = Math.max(1, ...figures.received_per_hour, ...figures.verified_per_hour) * 1.1;
-  const received = linePath(figures.received_per_hour, max);
+  const size = { width: WIDTH, height: HEIGHT, pad: PAD, max };
+  const received = linePath(figures.received_per_hour, size);
   const lines: [string, number, string][] = [
     ['Verified', figures.verified, 'success'],
     ['In progress', figures.in_progress, 'info'],
@@ -145,7 +135,7 @@ function MasterCard({ id, name, figures, startHour }: CardProps) {
           ))}
           <path className="received-area" d={`${received} L${WIDTH} ${HEIGHT} L0 ${HEIGHT} Z`} />
           <path className="chart-line received-line" pathLength={1} d={received} />
-          <path className="chart-line verified-line" pathLength={1} d={linePath(figures.verified_per_hour, max)} />
+          <path className="chart-line verified-line" pathLength={1} d={linePath(figures.verified_per_hour, size)} />
         </svg>
         <div className="flex gap-4 text-[11px] text-ink-muted">
           <span className="legend received">Received</span>

@@ -304,7 +304,7 @@ Settings not shown on screen live in `.env` with safe defaults: max concurrent c
 |---|---|
 | `jobs` | type, case_id, run_at, state, tries, locked_until, last_error |
 | `alerts` | api, first_seen, last_seen, tried_at, sent_at, resolved_at |
-| `daily_stats` | date, process_id, cpv_master_id, status, reason, dnc_hits, calls, connected, avg_duration, count (no customer data; kept forever) |
+| `daily_stats` | day, process_id, cpv_master_id, status, reason, cases, dnc_hits, called_cases, calls, answered_calls, connected_calls, timed_calls, call_seconds (sums instead of averages, so days can be added up; no customer data; kept forever) |
 | `audit_log` | time, user or API client, action, entity, entity_id, process_id, field, old_masked, new_masked, ip (kept forever) |
 
 **Protections in the database itself**
@@ -329,6 +329,7 @@ Settings not shown on screen live in `.env` with safe defaults: max concurrent c
 | Kept | 90 days | Forever |
 
 - Deletion runs nightly and counts from case creation, even if the case is still open. **[A17]** Cases still open at 80 days appear in "Needs attention".
+- Cases are deleted per whole day (Dubai time), in the same step that saves their daily totals (`daily_stats.save`). A day is counted from its cases or from its totals, never both.
 - Daily totals are saved before deletion, so dashboard ranges older than 90 days use `daily_stats`. The CPV report covers the last 90 days only.
 - Backups run nightly, are encrypted, and are kept for 30 days, so deleted data can remain in a backup for up to 30 more days.
 - Server logs never contain customer data or secrets.
@@ -413,7 +414,7 @@ Auth and MFA, users and rights, processes and Email API (with test), CPV Masters
 
 **Dashboard data rules**
 - The process dropdown filters everything on the page; Today / 7 days / 30 days / Custom.
-- Cases are counted by the date they were received. Arrows compare with the previous period of the same length.
+- Cases are counted by the date they were received. Arrows compare with the previous period of the same length; for today, yesterday until the same time.
 - **Verified rate = verified cases / received cases. [R1]** Today's rate therefore rises through the day as calls finish.
 - DNC hits bar compares with the limit in `.env` (default 5%). Display only. **[A22]**
 - Bot & system health: connect rate (from call outcome), average call duration, attempts per case, retries queued, live calls, API status.

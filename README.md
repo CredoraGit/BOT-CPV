@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 11 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA). Not ready to put online yet.
+**Progress:** step 12 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA, dashboard). Not ready to put online yet.
 
 ## Start it
 
@@ -136,6 +136,16 @@ Users see the CPV Masters of their own processes. Admins open the same pages wit
 - Masked fields can only be changed by an Admin.
 - The search finds case numbers, the beginning of words, and complete values. Hidden values are only found when typed completely; short hidden values (8 characters or fewer) are not found at all.
 - Opening a case is written to the audit log. Automatic refreshes are not.
+
+### Dashboard
+
+- Cases count on the day they were **received** (Dubai time), with the status they have now. So the verified rate of today rises while calls finish. The cards on the CPV Master page are different: they count a verified case on the day it was verified.
+- The arrows compare with the period of the same length before it. For today, that is yesterday until the same time.
+- **Needs attention** shows all open cases, whatever period is chosen.
+- **Connections** shows the last hour. "Degraded" means more than 5% of the calls failed, "Failing" at least half.
+- `DNC_LIMIT_PERCENT` (5) is only a mark on the screen. It never stops calls.
+- **Export** saves the same numbers in Excel and is written to the audit log.
+- The worker saves totals per day in `daily_stats` after every midnight and when it starts. They hold no customer data and stay when cases are deleted.
 
 ### Tech errors
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { shortTime } from '../pages/CaseTable';
-import { linePath } from '../pages/MyMasters';
+import { linePath } from '../components/chart';
 import { open } from './open';
 import { ADMIN, Refusal, USER, fakeServer } from './server';
 
@@ -109,8 +109,9 @@ describe('CPV Master for users', () => {
   });
 
   it('draws one point per hour', () => {
-    expect(linePath([0, 10], 10)).toBe('M0.0 102.0 L300.0 8.0');
-    expect(linePath([5], 10)).toBe('M0.0 55.0 L300.0 55.0');
+    const size = { width: 300, height: 110, pad: 8, max: 10 };
+    expect(linePath([0, 10], size)).toBe('M0.0 102.0 L300.0 8.0');
+    expect(linePath([5], size)).toBe('M0.0 55.0 L300.0 55.0');
   });
 });
 

@@ -71,6 +71,7 @@ class Case(Base):
         Index("ix_cases_cpv_master_id_inserted_at", "cpv_master_id", "inserted_at"),
         Index("ix_cases_cpv_master_id_updated_at", "cpv_master_id", "updated_at"),
         Index("ix_cases_updated_at", "updated_at"),
+        Index("ix_cases_inserted_at", "inserted_at"),
         Index("ix_cases_search_tokens", "search_tokens", postgresql_using="gin"),
     )
 

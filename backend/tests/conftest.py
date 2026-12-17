@@ -22,6 +22,7 @@ from app.models import (
     Case,
     CpvMaster,
     CpvMasterField,
+    DailyStat,
     EmailApi,
     Process,
     ServiceHeartbeat,
@@ -36,6 +37,7 @@ TABLES = (
     Alert,
     ApiCall,
     ApiClient,
+    DailyStat,
     # Its history is deleted with it.
     Case,
     UserSession,

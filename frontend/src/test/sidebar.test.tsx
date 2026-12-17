@@ -31,7 +31,7 @@ describe('sidebar', () => {
     const calls = fakeServer({ 'GET /auth/state': USER });
     open('/users');
     expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy();
-    expect(calls.map((call) => call.key)).toEqual(['GET /auth/state']);
+    expect(calls.map((call) => call.key)).toEqual(['GET /auth/state', 'GET /dashboard?range=today']);
   });
 
   it('marks the current page', async () => {

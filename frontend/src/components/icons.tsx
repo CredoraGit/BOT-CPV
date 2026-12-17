@@ -49,6 +49,11 @@ export const ReportsIcon = () => (
     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
   </Icon>
 );
+export const DownloadIcon = () => (
+  <Icon size={15} stroke={2}>
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </Icon>
+);
 export const SignOutIcon = () => (
   <Icon size={18}>
     <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />

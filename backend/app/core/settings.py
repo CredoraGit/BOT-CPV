@@ -59,6 +59,9 @@ class Settings(DatabaseSettings):
     # An answer for the same number may be used again for this long.
     dnc_fresh_minutes: int = Field(15, ge=1, le=60)
 
+    # Mark on the dashboard. Display only.
+    dnc_limit_percent: float = Field(5, gt=0, le=50)
+
     # Calling system. Without a key, cases wait and nobody is called.
     bot_api_url: str = ""
     bot_api_key: SecretStr = SecretStr("")

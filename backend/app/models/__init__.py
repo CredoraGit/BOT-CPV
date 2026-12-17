@@ -16,6 +16,7 @@ from app.models.calls import (
 )
 from app.models.cases import Case, CaseComment, CaseEdit, CaseEvent, CaseStatus, ReviewReason
 from app.models.config import CpvMaster, CpvMasterField, EmailApi, FieldType, Process
+from app.models.stats import DailyStat
 from app.models.system import ServiceHeartbeat
 from app.models.users import Role, User, UserProcessAccess, UserSession
 
@@ -37,6 +38,7 @@ __all__ = [
     "CaseStatus",
     "CpvMaster",
     "CpvMasterField",
+    "DailyStat",
     "Disposition",
     "DncCheck",
     "DncResult",
