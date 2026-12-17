@@ -18,6 +18,7 @@ from app.models import Api, ApiCall, CpvMaster, CpvMasterField, EmailApi, FieldT
 from app.services import email_request
 from app.services.audit import AuditAction, Change, record
 from app.services.auth import actor_of
+from app.workflow.engine import wake
 
 DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 MAX_FIELDS = 100
@@ -53,6 +54,7 @@ class ProcessData:
     calling_days: Sequence[int]
     calling_from: time
     calling_to: time
+    bot_process_id: int | None = None
     email_api: EmailApiData | None = None
 
 
@@ -69,6 +71,11 @@ class MasterData:
     name: str
     description: str
     fields: Sequence[FieldData]
+    bot_campaign_id: int | None = None
+    bot_file_name: str | None = None
+    bot_card_name_field: str | None = None
+    bot_sales_agent_field: str | None = None
+    bot_agent_code_field: str | None = None
 
 
 def list_processes(db: Session) -> list[Process]:
@@ -135,6 +142,7 @@ def _summary(process: Process) -> dict[str, object]:
         "Retry count": process.retry_count,
         "Retry gap (minutes)": process.retry_gap_minutes,
         "Calling hours": f"{days} {hours}" if days else "Not set",
+        "Bot process ID": process.bot_process_id,
         "Email CPV API": process.email_api.name if process.email_api else None,
     }
 
@@ -199,6 +207,7 @@ def save_process(
     process.calling_days = sorted(set(data.calling_days))
     process.calling_from = data.calling_from
     process.calling_to = data.calling_to
+    process.bot_process_id = data.bot_process_id
     request_changed = _apply_email_api(process, data.email_api)
     db.add(process)
     _flush(db, "Another process already has this name.")
@@ -219,6 +228,7 @@ def save_process(
             changes=changes,
             ip=ip,
         )
+    wake(db, process.id)
     db.commit()
     return process.id
 
@@ -362,7 +372,16 @@ def _master_summary(master: CpvMaster) -> dict[str, object]:
         + (", masked" if field.is_masked else "")
         for field in master.fields
     }
-    return {"Name": master.name, "Description": master.description} | fields
+    details = {
+        "Name": master.name,
+        "Description": master.description,
+        "Bot campaign ID": master.bot_campaign_id,
+        "Bot file name": master.bot_file_name,
+        "Bot card name": master.bot_card_name_field,
+        "Bot sales agent": master.bot_sales_agent_field,
+        "Bot agent code": master.bot_agent_code_field,
+    }
+    return details | fields
 
 
 def _apply_fields(master: CpvMaster, fields: Sequence[FieldData]) -> None:
@@ -385,6 +404,10 @@ def save_master(
     db: Session, admin: User, master_id: int | None, data: MasterData, ip: str | None
 ) -> int:
     _check_fields(data.fields)
+    names = {field.name for field in data.fields}
+    for used in (data.bot_card_name_field, data.bot_sales_agent_field, data.bot_agent_code_field):
+        if used is not None and used not in names:
+            raise ConfigError(f'The bot call uses the field "{used}", which does not exist.')
     process = _locked_process(db, data.process_id)
     if master_id is None:
         master = CpvMaster(process_id=process.id, all_fields=[])
@@ -402,6 +425,11 @@ def save_master(
 
     master.name = data.name
     master.description = data.description
+    master.bot_campaign_id = data.bot_campaign_id
+    master.bot_file_name = data.bot_file_name
+    master.bot_card_name_field = data.bot_card_name_field
+    master.bot_sales_agent_field = data.bot_sales_agent_field
+    master.bot_agent_code_field = data.bot_agent_code_field
     _apply_fields(master, data.fields)
     db.add(master)
     _flush(db, "This process already has a CPV Master with this name.")
@@ -418,5 +446,6 @@ def save_master(
             changes=changes,
             ip=ip,
         )
+    wake(db, process.id)
     db.commit()
     return master.id

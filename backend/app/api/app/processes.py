@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, StringConstraints
 
 from app.api.app.deps import AdminUser, ClientIp, Db, admin_user
-from app.api.app.fields import Description, Name
+from app.api.app.fields import BotId, Description, Name
 from app.core.settings import get_settings
 from app.services import config
 from app.services.email_request import MAX_LENGTH
@@ -33,6 +33,7 @@ class ProcessIn(BaseModel):
     calling_days: Annotated[list[Annotated[int, Field(ge=1, le=7)]], Field(max_length=7)]
     calling_from: ClockTime
     calling_to: ClockTime
+    bot_process_id: BotId | None = None
     email_api: EmailApiIn | None = None
 
     def data(self) -> config.ProcessData:
@@ -69,6 +70,7 @@ class ProcessOut(Out):
     calling_days: list[int]
     calling_from: ClockTime
     calling_to: ClockTime
+    bot_process_id: int | None
     email_api: EmailApiOut | None
     masters: list[MasterName]
 

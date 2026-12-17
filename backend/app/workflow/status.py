@@ -4,10 +4,14 @@ from app.core import clock
 from app.models import Case, CaseEvent, CaseStatus, ReviewReason
 from app.services.audit import Actor
 
-# Every other move is refused. Step 7 adds the rest of the plan's flow.
+S = CaseStatus
+# Every other move is refused. Steps 8 to 11 add call results, retries, emails and people.
 ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
-    None: {CaseStatus.RECEIVED},
-    CaseStatus.RECEIVED: {CaseStatus.MANUAL_REVIEW},
+    None: {S.RECEIVED},
+    S.RECEIVED: {S.MANUAL_REVIEW, S.DNC_CHECK, S.BOT_CALL_QUEUED},
+    S.DNC_CHECK: {S.BOT_CALL_QUEUED, S.EMAIL_CPV_QUEUED, S.TECH_ERROR},
+    S.BOT_CALL_QUEUED: {S.BOT_CALL_IN_PROGRESS, S.EMAIL_CPV_QUEUED, S.TECH_ERROR},
+    S.BOT_CALL_IN_PROGRESS: {S.TECH_ERROR},
 }
 
 
@@ -16,14 +20,17 @@ def move(
     to: CaseStatus,
     actor: Actor,
     *,
-    reason: ReviewReason | None = None,
+    reason: str | None = None,
     details: dict | None = None,
 ) -> None:
+    """`reason` is needed for MANUAL_REVIEW (a ReviewReason) and TECH_ERROR."""
     current = CaseStatus(case.status) if case.status else None
     if to not in ALLOWED.get(current, set()):
         raise ValueError(f"A case cannot move from {current} to {to}")
     case.status = to
-    case.review_reason = reason
+    case.review_reason = ReviewReason(reason) if to is S.MANUAL_REVIEW else None
+    case.failure_reason = reason if to is S.TECH_ERROR else None
+    case.tries = 0
     case.events.append(
         CaseEvent(
             occurred_at=clock.now(),

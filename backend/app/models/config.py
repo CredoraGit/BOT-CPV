@@ -56,6 +56,8 @@ class Process(Base):
     # Gulf Standard Time.
     calling_from: Mapped[time] = mapped_column(Time, server_default="09:00")
     calling_to: Mapped[time] = mapped_column(Time, server_default="18:00")
+    # "process_id" in the calling system.
+    bot_process_id: Mapped[int | None]
 
     email_api: Mapped["EmailApi | None"] = relationship(cascade="all, delete-orphan")
     masters: Mapped[list["CpvMaster"]] = relationship(
@@ -89,6 +91,14 @@ class CpvMaster(Base):
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(String(500), server_default="")
     is_active: Mapped[bool] = mapped_column(server_default="true")
+
+    # "campaign_id" and "file_name" in the calling system.
+    bot_campaign_id: Mapped[int | None]
+    bot_file_name: Mapped[str | None] = mapped_column(String(255))
+    # Names of the fields that fill these values of a call.
+    bot_card_name_field: Mapped[str | None] = mapped_column(String(100))
+    bot_sales_agent_field: Mapped[str | None] = mapped_column(String(100))
+    bot_agent_code_field: Mapped[str | None] = mapped_column(String(100))
 
     process: Mapped[Process] = relationship(back_populates="masters")
     all_fields: Mapped[list["CpvMasterField"]] = relationship(

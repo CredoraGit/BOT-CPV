@@ -24,6 +24,7 @@ export interface Process {
   calling_days: number[];
   calling_from: string;
   calling_to: string;
+  bot_process_id: number | null;
   email_api: EmailApi | null;
   masters: { id: number; name: string }[];
 }

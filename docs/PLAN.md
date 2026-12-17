@@ -184,7 +184,7 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 - The attempt is saved **before** we contact the bot or email vendor.
 - If the request times out or our server restarts mid-request, we cannot know whether the customer was contacted. The case goes to `TECH_ERROR` and is **not** repeated automatically. **[A9]**
 - When an Admin re-initiates a `TECH_ERROR` case, the confirm step warns: "The customer may already have been contacted."
-- An uncertain call counts towards the limit. A clear refusal by the vendor does not.
+- An uncertain call counts towards the limit and blocks the number for 60 minutes. A clear refusal by the vendor, or a server we could not reach, does not.
 - If the call limit has been reached, re-initiating a `TECH_ERROR` case goes to Email CPV instead of another call.
 
 ### 2.4 Callbacks
@@ -203,7 +203,7 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 
 ### 2.5 Timeouts and alerts
 - Bot: no callback after 60 minutes -> `TECH_ERROR`. Email: no result after 72 hours -> manual review. Both are `.env` settings. **[A8]**
-- DNC requests are retried automatically 3 times, because repeating them is harmless.
+- DNC requests are retried automatically 3 times (after 30 seconds, 2 minutes and 5 minutes), because repeating them is harmless.
 - IT alerts go by email, grouped so one outage sends one message. They contain case numbers only, never customer data.
 
 ### 2.6 Incoming cases

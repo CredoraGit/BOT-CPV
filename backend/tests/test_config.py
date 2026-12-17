@@ -44,6 +44,7 @@ def process_form(**values):
         "calling_days": [6, 1, 2, 3, 4, 5],
         "calling_from": "09:00",
         "calling_to": "18:00",
+        "bot_process_id": None,
         "email_api": None,
     } | values
 
@@ -220,6 +221,28 @@ def test_unusable_field_name_is_refused(client, admin, name):
     process_id = create_process(client)
     body = master_form(process_id, fields=[*FIELDS, {"name": name}])
     assert client.post(MASTERS, json=body).status_code == 422
+
+
+def test_bot_settings_are_saved_and_checked(client, db, admin):
+    process_id = create_process(client, bot_process_id=39)
+    bot = {
+        "bot_campaign_id": 42,
+        "bot_file_name": " sample (5).csv ",
+        "bot_card_name_field": "Emirates ID",
+        "bot_sales_agent_field": None,
+        "bot_agent_code_field": "",
+    }
+    master_id = create_master(client, process_id, **bot)
+    saved = client.get(MASTERS).json()["masters"][0]
+    assert {name: saved[name] for name in bot} == bot | {"bot_agent_code_field": None}
+    assert "(.env)" in saved["no_calls_because"]
+    assert client.get(PROCESSES).json()["processes"][0]["bot_process_id"] == 39
+    assert ("Bot campaign ID", None, "42") in changes(db, "CPV_MASTER_CREATED", master_id)
+
+    wrong = master_form(process_id, name="Other", bot_card_name_field="Nothing")
+    assert "does not exist" in client.post(MASTERS, json=wrong).json()["detail"]
+    for bad in ({"bot_campaign_id": 0}, {"bot_file_name": "x" * 256}):
+        assert client.post(MASTERS, json=master_form(process_id, **bad)).status_code == 422
 
 
 def test_master_names_and_process(client, admin):

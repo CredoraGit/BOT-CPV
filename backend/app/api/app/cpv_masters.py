@@ -4,14 +4,15 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.api.app.deps import AdminUser, ClientIp, Db, admin_user
-from app.api.app.fields import Description, FieldName, Name
+from app.api.app.fields import BotId, Description, FieldName, Name
 from app.api.app.processes import Saved
 from app.models import FieldType
 from app.services import config
 from app.services.cases import MasterFigures, figures_by_master
+from app.workflow.engine import missing_settings
 
 router = APIRouter(prefix="/cpv-masters", dependencies=[Depends(admin_user)])
 
@@ -22,7 +23,18 @@ class FieldIn(BaseModel):
     masked: bool = False
 
 
-class MasterIn(BaseModel):
+class BotSettings(BaseModel):
+    """How cases of this CPV Master are called."""
+
+    bot_campaign_id: BotId | None = None
+    # Sent exactly as typed, so spaces are kept.
+    bot_file_name: Annotated[str, StringConstraints(max_length=255)] | None = None
+    bot_card_name_field: str | None = None
+    bot_sales_agent_field: str | None = None
+    bot_agent_code_field: str | None = None
+
+
+class MasterIn(BotSettings):
     process_id: int
     name: Name
     description: Description = ""
@@ -30,7 +42,8 @@ class MasterIn(BaseModel):
 
     def data(self) -> config.MasterData:
         fields = [config.FieldData(f.name, f.type, f.masked) for f in self.fields]
-        return config.MasterData(self.process_id, self.name, self.description, fields)
+        bot = {name: getattr(self, name) or None for name in BotSettings.model_fields}
+        return config.MasterData(self.process_id, self.name, self.description, fields, **bot)
 
 
 class FieldOut(BaseModel):
@@ -39,7 +52,7 @@ class FieldOut(BaseModel):
     masked: bool
 
 
-class MasterOut(BaseModel):
+class MasterOut(BotSettings):
     id: int
     process_id: int
     process_name: str
@@ -49,6 +62,8 @@ class MasterOut(BaseModel):
     cases_today: int
     cases_to_review: int
     last_case_at: datetime | None
+    # Empty when calls can be placed.
+    no_calls_because: str | None
 
 
 class ProcessName(BaseModel):
@@ -80,6 +95,8 @@ def list_masters(db: Db) -> MastersPage:
             cases_today=figures.get(master.id, none).today,
             cases_to_review=figures.get(master.id, none).review,
             last_case_at=figures.get(master.id, none).last_case_at,
+            no_calls_because=missing_settings(master.process, master),
+            **{name: getattr(master, name) for name in BotSettings.model_fields},
         )
         for master in config.list_masters(db)
     ]

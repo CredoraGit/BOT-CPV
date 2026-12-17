@@ -39,6 +39,7 @@ def test_worker_reports_alive_and_stops_when_asked(db, monkeypatch, tmp_path):
 def test_worker_survives_a_database_outage(monkeypatch, tmp_path):
     alive_file = tmp_path / "alive"
     monkeypatch.setattr(worker, "ALIVE_FILE", alive_file)
+    monkeypatch.setattr(worker, "THREADS", 0)
     stop = threading.Event()
     calls = []
 

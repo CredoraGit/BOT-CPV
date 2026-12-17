@@ -51,6 +51,9 @@ class ApiClient(Base):
 class Api(StrEnum):
     EMAIL_TEST = "EMAIL_TEST"
     INBOUND_CASE = "INBOUND_CASE"
+    DNC_TOKEN = "DNC_TOKEN"  # noqa: S105
+    DNC_CHECK = "DNC_CHECK"
+    BOT_CALL = "BOT_CALL"
 
 
 class ApiCall(Base):

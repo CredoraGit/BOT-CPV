@@ -4,7 +4,7 @@ import re
 from functools import lru_cache
 
 from cryptography.fernet import Fernet
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -48,6 +48,42 @@ class Settings(DatabaseSettings):
     # Vendor keys used as {{secret:NAME}}, written as NAME=value;OTHER_NAME=value
     email_api_secrets: SecretStr = SecretStr("")
     email_api_timeout_seconds: float = 15
+
+    # DNC check (Etisalat DNCR). Without id and secret, cases wait.
+    dnc_token_url: str = ""
+    dnc_check_url: str = ""
+    dnc_client_id: str = ""
+    dnc_client_secret: SecretStr = SecretStr("")
+    dnc_timeout_seconds: float = Field(15, gt=0, le=30)
+    # An answer for the same number may be used again for this long.
+    dnc_fresh_minutes: int = Field(15, ge=1, le=60)
+
+    # Calling system. Without a key, cases wait and nobody is called.
+    bot_api_url: str = ""
+    bot_api_key: SecretStr = SecretStr("")
+    bot_agency_name: str = ""
+    bot_timeout_seconds: float = Field(15, gt=0, le=60)
+    # No result after this time: tech error.
+    bot_result_minutes: int = Field(60, ge=1, le=1440)
+    max_calls_per_process: int = Field(10, ge=1, le=1000)
+
+    @property
+    def dnc_ready(self) -> bool:
+        secret = self.dnc_client_secret.get_secret_value()
+        return all((self.dnc_token_url, self.dnc_check_url, self.dnc_client_id, secret))
+
+    @property
+    def bot_ready(self) -> bool:
+        key = self.bot_api_key.get_secret_value()
+        return all((self.bot_api_url, key, self.bot_agency_name))
+
+    @field_validator("dnc_token_url", "dnc_check_url", "bot_api_url")
+    @classmethod
+    def check_url(cls, value: str, info: ValidationInfo) -> str:
+        allowed = ("https://",) if info.data.get("environment") == "production" else ("http",)
+        if value and not value.startswith(allowed):
+            raise ValueError("must start with https://")
+        return value
 
     @field_validator("encryption_keys")
     @classmethod

@@ -8,8 +8,10 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    SmallInteger,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -55,6 +57,14 @@ class Case(Base):
         CheckConstraint(
             "(status = 'MANUAL_REVIEW') = (review_reason IS NOT NULL)", name="review_reason"
         ),
+        CheckConstraint(
+            "(status = 'TECH_ERROR') = (failure_reason IS NOT NULL)", name="failure_reason"
+        ),
+        Index(
+            "ix_cases_next_action_at",
+            "next_action_at",
+            postgresql_where=text("next_action_at IS NOT NULL"),
+        ),
         Index("ix_cases_cpv_master_id_inserted_at", "cpv_master_id", "inserted_at"),
     )
 
@@ -73,6 +83,18 @@ class Case(Base):
     status: Mapped[str] = mapped_column(String(30))
     review_reason: Mapped[str | None] = mapped_column(String(30))
     inserted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    # When the worker must look at the case again. Empty: nothing happens by itself.
+    next_action_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Failed DNC checks in the current step.
+    tries: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    # Why it is a tech error, e.g. DNC_NO_ANSWER or BOT_UNCERTAIN.
+    failure_reason: Mapped[str | None] = mapped_column(String(30))
+    # Recognises the number without decrypting it.
+    mobile_fingerprint: Mapped[str | None] = mapped_column(String(64))
+    dnc_status: Mapped[str | None] = mapped_column(String(20))
+    # Re-initiating starts a new round (step 11).
+    round_no: Mapped[int] = mapped_column(SmallInteger, server_default="1")
 
     events: Mapped[list["CaseEvent"]] = relationship(
         order_by="CaseEvent.id", cascade="all, delete-orphan", passive_deletes=True

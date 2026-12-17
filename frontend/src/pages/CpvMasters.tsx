@@ -14,7 +14,16 @@ export interface MasterField {
   masked: boolean;
 }
 
-export interface Master {
+export interface BotSettings {
+  bot_campaign_id: number | null;
+  bot_file_name: string | null;
+  /** Names of the fields that fill these values of a call. */
+  bot_card_name_field: string | null;
+  bot_sales_agent_field: string | null;
+  bot_agent_code_field: string | null;
+}
+
+export interface Master extends BotSettings {
   id: number;
   process_id: number;
   process_name: string;
@@ -24,6 +33,7 @@ export interface Master {
   cases_today: number;
   cases_to_review: number;
   last_case_at: string | null;
+  no_calls_because: string | null;
 }
 
 export interface MastersPage {
@@ -115,6 +125,9 @@ function MasterTable({ masters }: { masters: Master[] }) {
               <div className="mt-0.5 text-xs text-ink-muted">
                 {master.last_case_at ? `Last case ${timeAgo(master.last_case_at)}` : 'No cases yet'}
               </div>
+              {master.no_calls_because && (
+                <div className="mt-0.5 text-xs font-medium text-warning">No calls: {master.no_calls_because}</div>
+              )}
             </th>
             <td>
               <Badge tone="brand">{master.process_name}</Badge>

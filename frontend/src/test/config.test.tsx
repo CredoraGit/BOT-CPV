@@ -25,6 +25,7 @@ const process = (id: number, name: string, values = {}) => ({
   calling_days: [1, 2, 3, 4, 5, 6],
   calling_from: '09:00',
   calling_to: '18:00',
+  bot_process_id: null,
   email_api: null,
   masters: [],
   ...values,
@@ -55,6 +56,12 @@ const base = {
         cases_today: 186,
         cases_to_review: 6,
         last_case_at: new Date().toISOString(),
+        no_calls_because: 'Bot file name is missing',
+        bot_campaign_id: 42,
+        bot_file_name: null,
+        bot_card_name_field: 'Customer Name',
+        bot_sales_agent_field: 'Mobile Number',
+        bot_agent_code_field: null,
       },
     ],
     processes: [
@@ -97,6 +104,7 @@ describe('processes', () => {
     open('/processes/new');
     await type(/^Name/, 'CBD');
     await click('Sat');
+    await type('Bot process ID', '39');
     await click('Create');
     const window = within(await screen.findByRole('dialog', { name: 'Create API' }));
     const raw = 'POST https://api.vendor.com/send\n\n{"a": "{{Customer Email}}"}';
@@ -117,6 +125,7 @@ describe('processes', () => {
       name: 'CBD',
       calling_days: [1, 2, 3, 4, 5],
       retry_count: 2,
+      bot_process_id: 39,
       email_api: { raw_request: raw },
     });
   });
@@ -158,7 +167,7 @@ describe('CPV Masters', () => {
     fakeServer(base);
     const page = open('/cpv-masters');
     const row = (await screen.findByRole('rowheader', { name: /ENBD Cards/ })).closest('tr')!;
-    expect(row.textContent).toBe('ENBD CardsLast case just nowENBD211866 pendingEdit');
+    expect(row.textContent).toBe('ENBD CardsLast case just nowNo calls: Bot file name is missingENBD211866 pendingEdit');
     page.unmount();
 
     const calls = fakeServer({ 'GET /auth/state': USER });
@@ -190,12 +199,20 @@ describe('CPV Masters', () => {
       'Mobile Number',
     ]);
 
+    await type('Bot campaign ID', '42');
+    await type('Bot file name', 'sample (5).csv');
+    await userEvent.selectOptions(screen.getByLabelText('Agent code'), 'Emirates ID');
     await click('Save CPV Master');
     await screen.findByRole('table');
     expect(calls.find((call) => call.key === 'POST /cpv-masters')!.body).toEqual({
       process_id: 2,
       name: 'EIB Cards',
       description: '',
+      bot_campaign_id: 42,
+      bot_file_name: 'sample (5).csv',
+      bot_card_name_field: null,
+      bot_sales_agent_field: null,
+      bot_agent_code_field: 'Emirates ID',
       fields: [
         { name: 'Emirates ID', type: 'TEXT', masked: true },
         { name: 'Customer Name', type: 'CUSTOMER_NAME', masked: false },
@@ -216,6 +233,11 @@ describe('CPV Masters', () => {
     await userEvent.selectOptions(screen.getByLabelText('Type of Product'), 'Reference');
     await click('Save CPV Master');
     expect((await screen.findByRole('alert')).textContent).toContain('Exactly one field');
+    // A removed field is no longer used for the call.
+    expect(calls.at(-1)!.body).toMatchObject({
+      bot_card_name_field: 'Customer Name',
+      bot_sales_agent_field: null,
+    });
     expect(calls.at(-1)!.body.fields.map((field: { type: string }) => field.type)).toEqual([
       'CUSTOMER_NAME',
       'REFERENCE',

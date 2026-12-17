@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from pydantic import AfterValidator, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints
 
 
 def _one_line(value: str) -> str:
@@ -23,5 +23,7 @@ Name = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
     AfterValidator(_one_line),
 ]
+# An ID in the calling system.
+BotId = Annotated[int, Field(ge=1, le=2_147_483_647)]
 FieldName = Annotated[Name, AfterValidator(_field_name)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]

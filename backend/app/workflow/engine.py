@@ -1,0 +1,371 @@
+"""Moves cases along. Each case has at most one next action, due at `next_action_at`.
+
+A worker first claims a due case by moving that time a few minutes ahead. If the worker stops
+halfway, the case becomes due again by itself. While another company's server is contacted, no
+database transaction is open; afterwards the case is read again before anything is changed.
+"""
+
+import logging
+from datetime import timedelta
+
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core import clock
+from app.core.encryption import fingerprint
+from app.core.settings import get_settings
+from app.integrations import bot, dnc
+from app.models import (
+    OPEN_STATES,
+    AttemptState,
+    BotCallAttempt,
+    Case,
+    CaseStatus,
+    CpvMaster,
+    DncCheck,
+    DncResult,
+    FieldType,
+    Process,
+)
+from app.services.api_log import log_exchanges
+from app.services.audit import SYSTEM
+from app.workflow.calling_hours import next_opening
+from app.workflow.status import move
+
+log = logging.getLogger(__name__)
+
+# Longer than any request to another server can take.
+CLAIM_TIME = timedelta(minutes=5)
+# Waiting times after a failed DNC check. After the last one the case becomes a tech error.
+DNC_RETRIES = (timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=5))
+BUSY_WAIT = timedelta(seconds=15)
+WAITING_FOR_SETTINGS = (CaseStatus.DNC_CHECK, CaseStatus.BOT_CALL_QUEUED)
+
+
+def claim(db: Session) -> int | None:
+    """Reserves the case that has been due longest. None if nothing is due."""
+    now = clock.now()
+    case = db.scalar(
+        select(Case)
+        .where(Case.next_action_at <= now)
+        .order_by(Case.next_action_at, Case.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    if case is None:
+        db.rollback()
+        return None
+    case.next_action_at = now + CLAIM_TIME
+    db.commit()
+    return case.id
+
+
+def run(db: Session, case_id: int) -> None:
+    """Does the next action of a claimed case."""
+    case = _locked(db, case_id)
+    if case is None:
+        return
+    actions = {
+        CaseStatus.RECEIVED: _start,
+        CaseStatus.DNC_CHECK: _check_dnc,
+        CaseStatus.BOT_CALL_QUEUED: _call,
+        CaseStatus.BOT_CALL_IN_PROGRESS: _no_result,
+    }
+    action = actions.get(CaseStatus(case.status))
+    if action is None:
+        # Nothing to do by itself. Emails follow in step 9.
+        case.next_action_at = None
+    else:
+        action(db, case)
+    db.commit()
+
+
+def wake(db: Session, process_id: int | None = None) -> None:
+    """Looks again at cases that wait for settings or opening time. The caller commits."""
+    query = update(Case).where(Case.status.in_(WAITING_FOR_SETTINGS))
+    if process_id is None:
+        query = query.where(Case.next_action_at.is_(None))
+    else:
+        query = query.where(Case.process_id == process_id)
+    db.execute(query.values(next_action_at=clock.now()), execution_options=_NO_SYNC)
+
+
+_NO_SYNC = {"synchronize_session": False}
+
+
+def _locked(db: Session, case_id: int) -> Case | None:
+    return db.scalar(
+        select(Case)
+        .where(Case.id == case_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
+def _queue(case: Case, to: CaseStatus) -> None:
+    move(case, to, SYSTEM)
+    case.next_action_at = clock.now()
+
+
+def _tech_error(case: Case, reason: str) -> None:
+    move(case, CaseStatus.TECH_ERROR, SYSTEM, reason=reason)
+    case.next_action_at = None
+
+
+# --- Start and DNC ---------------------------------------------------------------------------
+
+
+def _start(db: Session, case: Case) -> None:
+    process = db.get_one(Process, case.process_id)
+    case.mobile_fingerprint = fingerprint("mobile", case.mobile)
+    _queue(case, CaseStatus.DNC_CHECK if process.dnc_enabled else CaseStatus.BOT_CALL_QUEUED)
+
+
+def _check_dnc(db: Session, case: Case) -> None:
+    if not db.get_one(Process, case.process_id).dnc_enabled:
+        _queue(case, CaseStatus.BOT_CALL_QUEUED)
+        return
+    result = _recent_dnc(db, case) or _ask_dnc(db, case)
+    if result is not None:
+        _use_dnc(case, result)
+
+
+def _use_dnc(case: Case, result: DncResult) -> None:
+    case.dnc_status = result
+    if result is DncResult.LISTED:
+        _queue(case, CaseStatus.EMAIL_CPV_QUEUED)
+    elif case.status == CaseStatus.DNC_CHECK:
+        _queue(case, CaseStatus.BOT_CALL_QUEUED)
+
+
+def _recent_dnc(db: Session, case: Case) -> DncResult | None:
+    """The last clear answer for exactly this number, if it is new enough to be used."""
+    oldest = clock.now() - timedelta(minutes=get_settings().dnc_fresh_minutes)
+    result = db.scalar(
+        select(DncCheck.result)
+        .where(DncCheck.mobile_fingerprint == case.mobile_fingerprint, DncCheck.checked_at > oldest)
+        .order_by(DncCheck.checked_at.desc(), DncCheck.id.desc())
+        .limit(1)
+    )
+    return DncResult(result) if result else None
+
+
+def _ask_dnc(db: Session, case: Case) -> DncResult | None:
+    """None if there is no clear answer; the case then already has its next step."""
+    if not get_settings().dnc_ready:
+        log.warning("DNC settings are missing in .env: cases are waiting")
+        case.next_action_at = None
+        return None
+    status, mobile, number = case.status, case.mobile, case.mobile_fingerprint
+    db.commit()
+    # Before the question is asked, so the answer is never thought to be newer than it is.
+    asked_at = clock.now()
+    answer = dnc.check(mobile)
+
+    _locked(db, case.id)
+    log_exchanges(db, case, answer.exchanges, [mobile])
+    if answer.result is not None:
+        db.add(
+            DncCheck(
+                case_id=case.id,
+                mobile_fingerprint=number,
+                result=answer.result,
+                checked_at=asked_at,
+            )
+        )
+        db.flush()
+    if (case.status, case.mobile_fingerprint) != (status, number):
+        # Someone changed the case in the meantime.
+        return None
+    if answer.result is not None:
+        case.tries = 0
+        return answer.result
+    if case.tries < len(DNC_RETRIES):
+        case.next_action_at = clock.now() + DNC_RETRIES[case.tries]
+        case.tries += 1
+    else:
+        _tech_error(case, answer.problem)
+    return None
+
+
+# --- Bot call --------------------------------------------------------------------------------
+
+
+def missing_settings(process: Process, master: CpvMaster) -> str | None:
+    """Why no calls can be placed for this CPV Master. Also shown on screen."""
+    if not get_settings().bot_ready:
+        return "The calling system is not set up on the server (.env)"
+    if process.dnc_enabled and not get_settings().dnc_ready:
+        return "The DNC check is not set up on the server (.env)"
+    if not process.is_active or not master.is_active:
+        return "Not active"
+    if not process.calling_days:
+        return "Calling days are not set"
+    if process.bot_process_id is None:
+        return "Bot process ID is missing"
+    if master.bot_campaign_id is None:
+        return "Bot campaign ID is missing"
+    if not master.bot_file_name:
+        return "Bot file name is missing"
+    return None
+
+
+def _call(db: Session, case: Case) -> None:
+    """Checks every rule of the plan (section 2.1) and places the call at once."""
+    settings = get_settings()
+    # One worker at a time per process, so two cannot both take the last free slot.
+    db.execute(select(func.pg_advisory_xact_lock(1, case.process_id)))
+    now = clock.now()
+    process = db.get_one(Process, case.process_id, populate_existing=True)
+    master = db.get_one(CpvMaster, case.cpv_master_id, populate_existing=True)
+    if missing_settings(process, master):
+        case.next_action_at = None
+        return
+    opening = next_opening(process, now)
+    if opening != now:
+        case.next_action_at = opening
+        return
+
+    attempts = list(
+        db.scalars(
+            select(BotCallAttempt).where(
+                BotCallAttempt.case_id == case.id, BotCallAttempt.round_no == case.round_no
+            )
+        )
+    )
+    counted = [a for a in attempts if a.state != AttemptState.NOT_PLACED]
+    if len(counted) >= 1 + process.retry_count:
+        _queue(case, CaseStatus.EMAIL_CPV_QUEUED)
+        return
+    if _number_is_busy(db, case):
+        case.next_action_at = now + BUSY_WAIT
+        return
+    open_calls = db.scalar(
+        select(func.count())
+        .select_from(BotCallAttempt)
+        .where(BotCallAttempt.process_id == process.id, BotCallAttempt.state.in_(OPEN_STATES))
+    )
+    if open_calls >= settings.max_calls_per_process:
+        _wait_for_free_slot(db, case)
+        return
+    if process.dnc_enabled:
+        result = _recent_dnc(db, case)
+        if result is None:
+            # Contacting DNC takes time, so afterwards all rules are checked again.
+            result = _ask_dnc(db, case)
+            if result is not None:
+                _use_dnc(case, result)
+                case.next_action_at = clock.now()
+            return
+        _use_dnc(case, result)
+        if case.status != CaseStatus.BOT_CALL_QUEUED:
+            return
+    _place_call(db, case, process, master, attempt_no=len(attempts) + 1)
+
+
+def _number_is_busy(db: Session, case: Case) -> bool:
+    """A call to this number, for any case, is open or may still be going on."""
+    recently = clock.now() - timedelta(minutes=get_settings().bot_result_minutes)
+    return db.scalar(
+        select(
+            select(BotCallAttempt)
+            .where(
+                BotCallAttempt.mobile_fingerprint == case.mobile_fingerprint,
+                BotCallAttempt.state.in_(OPEN_STATES)
+                | (
+                    (BotCallAttempt.state == AttemptState.UNCERTAIN)
+                    & (BotCallAttempt.requested_at > recently)
+                ),
+            )
+            .exists()
+        )
+    )
+
+
+def _wait_for_free_slot(db: Session, case: Case) -> None:
+    """Lets all due cases of the process wait, so thousands do not ask one by one."""
+    now = clock.now()
+    case.next_action_at = now + BUSY_WAIT
+    db.execute(
+        update(Case)
+        .where(
+            Case.process_id == case.process_id,
+            Case.status == CaseStatus.BOT_CALL_QUEUED,
+            Case.next_action_at <= now,
+        )
+        .values(next_action_at=now + BUSY_WAIT),
+        execution_options=_NO_SYNC,
+    )
+
+
+def _place_call(
+    db: Session, case: Case, process: Process, master: CpvMaster, attempt_no: int
+) -> None:
+    def value(field_name: str | None) -> str:
+        return case.field_values.get(field_name, "") if field_name else ""
+
+    name_field = next(f.name for f in master.fields if f.field_type == FieldType.CUSTOMER_NAME)
+    request = bot.CallRequest(
+        mobile=case.mobile,
+        customer_name=value(name_field),
+        card_name=value(master.bot_card_name_field),
+        sales_agent_name=value(master.bot_sales_agent_field),
+        agent_code=value(master.bot_agent_code_field),
+        process_id=process.bot_process_id,
+        campaign_id=master.bot_campaign_id,
+        file_name=master.bot_file_name,
+    )
+    attempt = BotCallAttempt(
+        case_id=case.id,
+        process_id=process.id,
+        round_no=case.round_no,
+        attempt_no=attempt_no,
+        mobile_fingerprint=case.mobile_fingerprint,
+        state=AttemptState.REQUESTING,
+        requested_at=clock.now(),
+    )
+    try:
+        with db.begin_nested():
+            db.add(attempt)
+    except IntegrityError:
+        # Another process has just started a call to this number.
+        case.next_action_at = clock.now() + BUSY_WAIT
+        return
+    move(case, CaseStatus.BOT_CALL_IN_PROGRESS, SYSTEM, details={"attempt": attempt_no})
+    case.next_action_at = clock.now() + CLAIM_TIME
+    # Saved before the request is sent: whatever happens now, this call is never repeated.
+    db.commit()
+
+    answer = bot.start_call(request)
+
+    _locked(db, case.id)
+    customer = [request.customer_name, request.card_name, request.sales_agent_name]
+    log_exchanges(db, case, [answer.exchange], [case.mobile, *customer, request.agent_code])
+    db.refresh(attempt, with_for_update=True)
+    if attempt.state != AttemptState.REQUESTING:
+        return
+    attempt.state = answer.state
+    attempt.vendor_record_id = answer.record_id
+    if answer.state is AttemptState.WAITING:
+        case.next_action_at = attempt.requested_at + timedelta(
+            minutes=get_settings().bot_result_minutes
+        )
+    else:
+        _tech_error(case, answer.problem)
+
+
+def _no_result(db: Session, case: Case) -> None:
+    """The result did not come in time, or the worker stopped while the request was sent."""
+    attempt = db.scalar(
+        select(BotCallAttempt)
+        .where(BotCallAttempt.case_id == case.id, BotCallAttempt.state.in_(OPEN_STATES))
+        .with_for_update()
+    )
+    if attempt is None or attempt.state == AttemptState.REQUESTING:
+        if attempt is not None:
+            attempt.state = AttemptState.UNCERTAIN
+        _tech_error(case, "BOT_UNCERTAIN")
+    else:
+        attempt.state = AttemptState.NO_RESULT
+        _tech_error(case, "BOT_NO_RESULT")

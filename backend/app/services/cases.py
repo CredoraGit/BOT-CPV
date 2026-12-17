@@ -154,6 +154,8 @@ def receive(db: Session, client: ApiClient, data: dict[str, str], ip: str | None
     move(case, CaseStatus.RECEIVED, actor, details={k: v for k, v in details.items() if v} or None)
     if case.mobile is None:
         move(case, CaseStatus.MANUAL_REVIEW, SYSTEM, reason=ReviewReason.INVALID_DATA)
+    else:
+        case.next_action_at = case.inserted_at
     try:
         with db.begin_nested():
             db.add(case)

@@ -36,6 +36,7 @@ function ProcessForm({ process, hosts, secrets }: FormProps) {
   const [days, setDays] = useState(process?.calling_days ?? [1, 2, 3, 4, 5, 6]);
   const [from, setFrom] = useState(process?.calling_from ?? '09:00');
   const [to, setTo] = useState(process?.calling_to ?? '18:00');
+  const [botProcessId, setBotProcessId] = useState(String(process?.bot_process_id ?? ''));
   const [emailApi, setEmailApi] = useState(process?.email_api ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -53,6 +54,7 @@ function ProcessForm({ process, hosts, secrets }: FormProps) {
       calling_days: days,
       calling_from: from,
       calling_to: to,
+      bot_process_id: botProcessId ? Number(botProcessId) : null,
       email_api: emailApi && {
         name: emailApi.name,
         description: emailApi.description,
@@ -145,6 +147,15 @@ function ProcessForm({ process, hosts, secrets }: FormProps) {
               onChange={(event) => setGap(event.target.value)}
             />
           </div>
+          <Field
+            label="Bot process ID"
+            type="number"
+            min={1}
+            max={2147483647}
+            hint="process_id of this bank in the calling system. Without it, no calls are placed."
+            value={botProcessId}
+            onChange={(event) => setBotProcessId(event.target.value)}
+          />
           <fieldset className="flex flex-col gap-2.5">
             <legend className="field-label mb-2.5">Calling hours (Gulf Standard Time)</legend>
             <div className="flex flex-wrap gap-2">

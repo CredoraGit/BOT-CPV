@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 6 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services). Not ready to put online yet.
+**Progress:** step 7 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, placing bot calls). Not ready to put online yet.
 
 ## Start it
 
@@ -27,7 +27,7 @@ Stop it with `docker compose stop`. Your data is kept.
 |---|---|
 | `web` | Screens; forwards `/api` and `/health` to the API. The only one reachable from outside Docker |
 | `api` | FastAPI |
-| `worker` | Background jobs |
+| `worker` | Moves cases along: DNC check, then the bot call |
 | `postgres` | Database |
 | `migrate` | Updates the database structure at start, then exits. "Exited (0)" is normal |
 
@@ -57,6 +57,25 @@ Stop it with `docker compose stop`. Your data is kept.
 | 429, 500 | Too many requests, or our error. Power Automate tries again by itself |
 
 Other commands: `list-api-keys` and `disable-api-key`. To replace a key, create a new one, change the flow, then disable the old one.
+
+## Switch on the DNC check and bot calls
+
+**Do not do this before step 8 is built and tested: the platform cannot receive call results yet, so every call would become a tech error.**
+
+Until `DNC_CLIENT_ID`, `DNC_CLIENT_SECRET` and `BOT_API_KEY` are filled in in `.env`, cases wait and nobody is called. After a change run `docker compose up -d`.
+
+1. Fill in the three settings in `.env`, with new keys that were never shared in a chat or email.
+2. Process screen: calling days, calling hours and **Bot process ID**.
+3. CPV Master screen, under Bot call: **Bot campaign ID**, **Bot file name**, and the fields for card name, sales agent and agent code.
+
+The CPV Master list shows "No calls:" with the reason while something is missing. **Waiting cases start by themselves as soon as everything is filled in**, inside calling hours.
+
+| Tech error | Meaning | Was the customer called? |
+|---|---|---|
+| `DNC_...` | No clear DNC answer after 4 tries | No |
+| `BOT_REFUSED`, `BOT_NOT_REACHED` | The calling system did not take the call | No |
+| `BOT_UNCERTAIN` | No clear answer from the calling system | Possibly |
+| `BOT_NO_RESULT` | Accepted, but no result within 60 minutes | Probably |
 
 ## Good to know
 

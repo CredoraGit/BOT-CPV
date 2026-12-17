@@ -262,6 +262,7 @@ def test_case_cannot_skip_steps(send, db):
     case = db.scalar(select(Case))
     with pytest.raises(ValueError, match="cannot move"):
         move(case, CaseStatus.CPV_SUCCESS, SYSTEM)
+    assert case.status == "RECEIVED"
 
 
 def test_figures_on_the_master_list(send, client, db, moving_clock):
