@@ -8,7 +8,8 @@ S = CaseStatus
 # Every other move is refused. Phase 2 adds email results.
 ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
     None: {S.RECEIVED},
-    S.RECEIVED: {S.MANUAL_REVIEW, S.DNC_CHECK, S.BOT_CALL_QUEUED},
+    # Any open step can become a tech error after a backup was restored.
+    S.RECEIVED: {S.MANUAL_REVIEW, S.DNC_CHECK, S.BOT_CALL_QUEUED, S.TECH_ERROR},
     S.DNC_CHECK: {S.BOT_CALL_QUEUED, S.EMAIL_CPV_QUEUED, S.TECH_ERROR},
     S.BOT_CALL_QUEUED: {S.BOT_CALL_IN_PROGRESS, S.EMAIL_CPV_QUEUED, S.TECH_ERROR},
     S.BOT_CALL_IN_PROGRESS: {
@@ -18,7 +19,7 @@ ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
         S.EMAIL_CPV_QUEUED,
         S.TECH_ERROR,
     },
-    S.CPV_CALL_FAILED: {S.BOT_CALL_QUEUED},
+    S.CPV_CALL_FAILED: {S.BOT_CALL_QUEUED, S.TECH_ERROR},
     S.EMAIL_CPV_QUEUED: {S.EMAIL_CPV_SENT, S.MANUAL_REVIEW, S.TECH_ERROR},
     # Corrected and re-initiated by a person.
     S.MANUAL_REVIEW: {S.DNC_CHECK, S.BOT_CALL_QUEUED},

@@ -262,7 +262,7 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 | Fonts | Jost, Inter, JetBrains Mono, **served from our own server** | The design loads them from Google; hosting them ourselves avoids outside requests |
 | Hosting | Docker Compose on Coolify, Cloudflare Tunnel | As requested |
 
-The volume assumed is 2,000 cases/day and 10 simultaneous calls per process **[A16]**. We will confirm it with a load test in step 14.
+The volume assumed is 2,000 cases/day and 10 simultaneous calls per process **[A16]**. Confirmed in step 14: 2,000 cases in 4 minutes, with 180,000 older cases and 10 people working. Senders get "429, try again" above 600 requests a minute.
 
 **Containers:** `web` (screens, and forwards API traffic), `api`, `worker`, `postgres`, and `mocks` (test environment only).
 
@@ -328,10 +328,11 @@ Settings not shown on screen live in `.env` with safe defaults: max concurrent c
 | Logins, config changes, users and rights | - | Who, what, old -> new |
 | Kept | 90 days | Forever |
 
-- Deletion runs nightly and counts from case creation, even if the case is still open. **[A17]** Cases still open at 80 days appear in "Needs attention".
+- Deletion runs nightly and counts from case creation, even if the case is still open. **[A17]** Cases still open at 80 days appear in "Needs attention", except those that only wait for the email answer (D15).
 - Cases are deleted per whole day (Dubai time), in the same step that saves their daily totals (`daily_stats.save`). A day is counted from its cases or from its totals, never both.
 - Daily totals are saved before deletion, so dashboard ranges older than 90 days use `daily_stats`. The CPV report covers the last 90 days only.
-- Backups run nightly, are encrypted, and are kept for 30 days, so deleted data can remain in a backup for up to 30 more days.
+- Backups run nightly, are encrypted, and are kept for 30 days, so deleted data can remain in a backup for up to 30 more days. Each backup is tested by restoring it.
+- After a restore, open cases become tech errors, so nobody is called or emailed twice. An Admin lets them continue.
 - Server logs never contain customer data or secrets.
 
 ---

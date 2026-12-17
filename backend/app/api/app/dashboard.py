@@ -123,7 +123,8 @@ def show(db: Db, view: ChosenView) -> DashboardOut:
         calls=CallsOut(**asdict(figures.calls)),
         retries_queued=dashboard.now_running(db, view.processes).retries_queued,
         attention=[
-            AttentionOut(**asdict(item)) for item in dashboard.attention(db, view.processes)
+            AttentionOut(**asdict(item))
+            for item in dashboard.attention(db, view.processes, view.access.is_admin)
         ],
         health=[
             HealthOut(**asdict(line))

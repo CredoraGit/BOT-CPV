@@ -24,6 +24,7 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["real_backup_check: does not pretend that the last backup was on time"]
 
 [tool.ruff]
 line-length = 100

@@ -90,6 +90,17 @@ describe('Dashboard', () => {
     expect(await links('Needs attention')).toContain('/tech-errors');
   });
 
+  it('warns about old cases and a missing backup', async () => {
+    const attention = [
+      { kind: 'expiring', count: 2, text: 'Still open after 80 days', master_id: 5 },
+      { kind: 'backup', count: 3, text: 'Days without a backup', master_id: null },
+    ];
+    server({ [TODAY]: { ...DATA, attention } }, ADMIN);
+    open('/dashboard');
+    expect(await links('Needs attention')).toEqual(['/cpv-masters/5/cases?status=expiring']);
+    expect((await section('Needs attention')).textContent).toContain('3BackupDays without a backup');
+  });
+
   it('shows the trend as a table and hides a series', async () => {
     server();
     open('/dashboard');

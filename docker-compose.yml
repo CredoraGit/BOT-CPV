@@ -100,6 +100,24 @@ services:
       retries: 3
       start_period: 30s
 
+  # Makes an encrypted backup every night and tests it. Commands: see README, Backups.
+  backup:
+    <<: *app
+    build:
+      context: ./backend
+      target: backup
+    image: cpv-backup
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      <<: *app-env
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD in .env}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?Run python scripts/create_env.py}
+    volumes:
+      - ${BACKUP_FOLDER:-./backups}:/backups
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   web:
     build: ./frontend
     image: cpv-web

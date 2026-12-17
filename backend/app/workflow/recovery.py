@@ -5,24 +5,28 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.core import clock
+from app.core.encryption import fingerprint
 from app.core.errors import Refused
 from app.models import (
+    OPEN_STATES,
     AttemptState,
     BotCallAttempt,
     Case,
     CaseEvent,
     CaseStatus,
     CpvMaster,
+    EmailAttempt,
+    EmailState,
     Process,
     User,
 )
 from app.services.audit import Actor, AuditAction, record
 from app.services.auth import actor_of
-from app.workflow.engine import calls_made
+from app.workflow.engine import calls_made, tech_error
 from app.workflow.results import apply_result, is_clear
 from app.workflow.status import move
 
@@ -53,9 +57,30 @@ REASONS = {
     "EMAIL_NOT_REACHED": "The email service could not be reached",
     "EMAIL_REFUSED": "The email service refused the email",
     "EMAIL_UNCERTAIN": "No clear answer from the email service",
+    "DNC_RESTORED": "Stopped because a backup was restored",
+    "BOT_RESTORED": "Stopped because a backup was restored",
+    "EMAIL_RESTORED": "Stopped because a backup was restored",
 }
 # The customer may already have been called or emailed.
-MAYBE_CONTACTED = ("BOT_UNCERTAIN", "BOT_NO_RESULT", "BOT_UNKNOWN_RESULT", "EMAIL_UNCERTAIN")
+MAYBE_CONTACTED = (
+    "BOT_UNCERTAIN",
+    "BOT_NO_RESULT",
+    "BOT_UNKNOWN_RESULT",
+    "EMAIL_UNCERTAIN",
+    "DNC_RESTORED",
+    "BOT_RESTORED",
+    "EMAIL_RESTORED",
+)
+# The step at which a case continues after a backup was restored.
+AFTER_RESTORE = {
+    CaseStatus.RECEIVED: "DNC_RESTORED",
+    CaseStatus.DNC_CHECK: "DNC_RESTORED",
+    CaseStatus.BOT_CALL_QUEUED: "BOT_RESTORED",
+    CaseStatus.CPV_CALL_FAILED: "BOT_RESTORED",
+    # Its result may have arrived after the backup was made.
+    CaseStatus.BOT_CALL_IN_PROGRESS: "BOT_NO_RESULT",
+    CaseStatus.EMAIL_CPV_QUEUED: "EMAIL_RESTORED",
+}
 
 
 def failed_at(api: FailedApi) -> ColumnElement[bool]:
@@ -222,3 +247,35 @@ def late_result(db: Session, case: Case) -> BotCallAttempt | None:
     )
     late = attempt and attempt.state in (AttemptState.UNCERTAIN, AttemptState.NO_RESULT)
     return attempt if late and attempt.result_at and is_clear(attempt) else None
+
+
+# --- After a backup was restored -------------------------------------------------------------
+
+
+def stop_after_restore(db: Session, actor: Actor) -> int:
+    """Stops every case that would continue by itself. The caller commits.
+
+    A backup is hours old. Customers who were called or emailed after it was made would otherwise
+    be contacted again. An Admin decides when these cases continue.
+    """
+    db.execute(
+        update(BotCallAttempt)
+        .where(BotCallAttempt.state.in_(OPEN_STATES))
+        .values(state=AttemptState.NO_RESULT)
+    )
+    db.execute(
+        update(EmailAttempt)
+        .where(EmailAttempt.state == EmailState.SENDING)
+        .values(state=EmailState.UNCERTAIN)
+    )
+    stopped = 0
+    moving = select(Case).where(Case.status.in_(AFTER_RESTORE)).order_by(Case.id).limit(BATCH)
+    while cases := db.scalars(moving.options(selectinload(Case.events))).all():
+        for case in cases:
+            if case.mobile_fingerprint is None:
+                # Normally set at the first step, which is skipped now.
+                case.mobile_fingerprint = fingerprint("mobile", case.mobile)
+            tech_error(case, AFTER_RESTORE[CaseStatus(case.status)], actor)
+        db.flush()
+        stopped += len(cases)
+    return stopped

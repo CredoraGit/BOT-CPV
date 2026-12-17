@@ -14,6 +14,7 @@ const FILTERS = [
   ['retry', 'Retrying'],
   ['email', 'Email CPV'],
   ['tech', 'Tech error'],
+  ['expiring', 'Deleted soon'],
 ] as const;
 
 interface Tabs {
@@ -85,7 +86,7 @@ function MasterCases({ masterId }: { masterId: number }) {
       </header>
 
       <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
-        {FILTERS.map(([key, label]) => (
+        {FILTERS.filter(([key]) => key !== 'expiring' || key === filter).map(([key, label]) => (
           <button
             key={key}
             type="button"

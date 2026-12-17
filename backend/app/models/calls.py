@@ -85,6 +85,7 @@ class BotCallAttempt(Base):
             postgresql_where=text("state IN ('REQUESTING', 'WAITING')"),
         ),
         Index("ix_bot_call_attempts_mobile_requested", "mobile_fingerprint", "requested_at"),
+        Index("ix_bot_call_attempts_requested_at", "requested_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)

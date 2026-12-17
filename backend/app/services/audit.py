@@ -41,6 +41,9 @@ class AuditAction(StrEnum):
     API_CLIENT_DISABLED = "API_CLIENT_DISABLED"
     CASE_RECEIVED = "CASE_RECEIVED"
 
+    CASES_DELETED = "CASES_DELETED"
+    BACKUP_RESTORED = "BACKUP_RESTORED"
+
     PROCESS_CREATED = "PROCESS_CREATED"
     PROCESS_CHANGED = "PROCESS_CHANGED"
     EMAIL_API_TESTED = "EMAIL_API_TESTED"
@@ -85,6 +88,8 @@ class Change:
 # "filters" takes the names of the filters used, never what was typed into them.
 ALLOWED_DETAILS: dict[str, type] = {
     "row_count": int,
+    # The day before which deleted cases were received.
+    "received_before": str,
     "filters": list,
     "endpoint": str,
     "http_status": int,

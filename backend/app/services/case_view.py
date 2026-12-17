@@ -24,6 +24,7 @@ from app.models import (
 from app.services.access import Access
 from app.services.case_history import describe, notes
 from app.services.case_search import matches
+from app.services.retention import deleted_soon
 
 S = CaseStatus
 PAGE_SIZE = 50
@@ -48,6 +49,8 @@ FILTERS: dict[str, Sequence[CaseStatus]] = {
     "email": (S.EMAIL_CPV_QUEUED, S.EMAIL_CPV_SENT),
     "tech": (S.TECH_ERROR,),
 }
+# From the dashboard: open cases that are deleted soon.
+EXPIRING = "expiring"
 LABELS = {
     S.RECEIVED: ("Received", "info"),
     S.DNC_CHECK: ("Checking DNC", "info"),
@@ -153,7 +156,9 @@ def search(
     """One page of the cases of these masters, the last changed first, and how many there are."""
     by_id = {master.id: master for master in masters}
     where = [Case.cpv_master_id.in_(by_id)]
-    if FILTERS[filter_]:
+    if filter_ == EXPIRING:
+        where.append(deleted_soon())
+    elif FILTERS[filter_]:
         where.append(Case.status.in_(FILTERS[filter_]))
     if text.strip():
         seen = [(m, access.processes[m.process_id]) for m in by_id.values()]

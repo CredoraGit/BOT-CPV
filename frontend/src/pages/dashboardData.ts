@@ -28,7 +28,7 @@ export interface DashboardData {
   dnc_limit_percent: number;
   calls: { connect_rate: number | null; average_seconds: number | null; per_case: number | null };
   retries_queued: number;
-  attention: { kind: 'review' | 'tech' | 'queued'; count: number; text: string; master_id: number | null }[];
+  attention: { kind: 'review' | 'tech' | 'queued' | 'expiring' | 'backup'; count: number; text: string; master_id: number | null }[];
   health: { name: string; state: HealthState; text: string; average_ms: number | null; ticks: HealthState[] }[];
 }
 

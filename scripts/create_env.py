@@ -17,7 +17,7 @@ def new_value(name: str) -> str:
     if name == "ENCRYPTION_KEYS":
         return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
     # Only our own secrets. Keys from vendors stay empty until you fill them in.
-    if name in {"DB_OWNER_PASSWORD", "DB_APP_PASSWORD", "FINGERPRINT_KEY"}:
+    if name in {"DB_OWNER_PASSWORD", "DB_APP_PASSWORD", "FINGERPRINT_KEY", "BACKUP_PASSPHRASE"}:
         return secrets.token_urlsafe(32)
     return ""
 

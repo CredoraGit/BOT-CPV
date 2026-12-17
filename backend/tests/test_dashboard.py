@@ -9,7 +9,7 @@ from sqlalchemy import delete, select, update
 
 from app.core import clock
 from app.models import Api, ApiCall, AuditEntry, Case, DailyStat, DncResult, Role, User
-from app.services import daily_stats, dashboard
+from app.services import daily_stats, dashboard, retention
 from app.services.spreadsheet import Spreadsheet
 from tests.helpers import add_user, sign_in
 from tests.test_case_screens import FAILED
@@ -311,7 +311,7 @@ def test_totals_stay_when_cases_are_deleted(world, vendor, admin, db):
 def test_saved_totals_follow_later_changes(world, db):
     case_id = put(world, "MANUAL_REVIEW")
     world.clock.move(days=1)
-    nightly = daily_stats.Nightly()
+    nightly = retention.Nightly()
 
     def saved():
         db.rollback()

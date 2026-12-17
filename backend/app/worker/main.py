@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.database import get_session_factory
 from app.core.heartbeat import WORKER, beat
-from app.services import alerts, daily_stats
+from app.services import alerts, retention
 from app.workflow import engine
 
 log = logging.getLogger("app.worker")
@@ -61,7 +61,7 @@ def run(stop: threading.Event, interval: float = HEARTBEAT_SECONDS) -> None:
     for thread in threads:
         thread.start()
     woken = False
-    nightly = daily_stats.Nightly()
+    nightly = retention.Nightly()
     while not stop.is_set():
         try:
             with get_session_factory().begin() as db:
@@ -84,7 +84,7 @@ def run(stop: threading.Event, interval: float = HEARTBEAT_SECONDS) -> None:
             with get_session_factory()() as db:
                 nightly.check(db)
         except Exception as exc:
-            log.error("Daily totals could not be saved (%s)", type(exc).__name__)
+            log.error("Old cases could not be deleted (%s)", type(exc).__name__)
         stop.wait(interval)
     for thread in threads:
         thread.join()

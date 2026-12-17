@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app import migrate
 from app.api.app import processes
 from app.api.app.auth import attempts
-from app.core import clock
+from app.core import clock, heartbeat
 from app.core.database import get_session_factory
 from app.core.settings import get_settings
 from app.integrations import email_cpv
@@ -71,6 +71,13 @@ def client(db: Session) -> TestClient:
     attempts.reset()
     # https, because the session cookie is only sent over a secure connection.
     return TestClient(app, base_url="https://testserver", headers={"X-Requested-With": "cpv"})
+
+
+@pytest.fixture(autouse=True)
+def backup_on_time(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> None:
+    """Otherwise every test about alerts also gets the one about the missing backup."""
+    if "real_backup_check" not in request.keywords:
+        monkeypatch.setattr(heartbeat, "backup_is_late", lambda db: False)
 
 
 class Clock:

@@ -13,7 +13,7 @@ from typing import Literal
 from sqlalchemy import Integer, Select, case, cast, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core import clock
+from app.core import clock, heartbeat
 from app.core.errors import Refused
 from app.core.settings import get_settings
 from app.models import (
@@ -37,6 +37,7 @@ from app.services.daily_stats import (
     starts_at,
     today,
 )
+from app.services.retention import KEEP_DAYS, WARN_DAYS, deleted_soon
 from app.workflow.calling_hours import next_opening
 from app.workflow.recovery import REASONS
 
@@ -167,7 +168,12 @@ def count_calls(db: Session, masters: Sequence[int], period: Period, first_live:
     live = (
         select(func.count(BotCallAttempt.case_id.distinct()), *CALL_TOTALS.values())
         .join(Case, Case.id == BotCallAttempt.case_id)
-        .where(PLACED, *_received(masters, period, first_live, None))
+        .where(
+            PLACED,
+            *_received(masters, period, first_live, None),
+            # Follows from the line above, but lets the database skip all older calls.
+            BotCallAttempt.requested_at >= starts_at(period.start),
+        )
     )
     sums = [func.sum(getattr(DailyStat, name)) for name in ("called_cases", *CALL_TOTALS)]
     saved: Select = select(*sums).where(*_saved(masters, period, first_live))
@@ -282,7 +288,7 @@ class Attention:
     master_id: int | None
 
 
-def attention(db: Session, processes: Sequence[Process]) -> list[Attention]:
+def attention(db: Session, processes: Sequence[Process], is_admin: bool) -> list[Attention]:
     """All open cases, whatever period is chosen: an old case needs work as well."""
     names = {master.id: master.name for process in processes for master in process.masters}
 
@@ -310,7 +316,28 @@ def attention(db: Session, processes: Sequence[Process]) -> list[Attention]:
         text = REASONS.get(reason, reason) + most_in(master)
         result.append(Attention("tech", sum(row[1] for row in tech), text, master))
     queued = _queued(db, processes)
-    return [*result, queued] if queued else result
+    if queued:
+        result.append(queued)
+    old = db.execute(
+        select(Case.cpv_master_id, func.count())
+        .where(Case.cpv_master_id.in_(names), deleted_soon())
+        .group_by(Case.cpv_master_id)
+        .order_by(func.count().desc(), Case.cpv_master_id)
+    ).all()
+    if old:
+        text = f"Still open after {WARN_DAYS} days · deleted after {KEEP_DAYS}"
+        result.append(Attention("expiring", sum(row[1] for row in old), text, old[0][0]))
+    if is_admin and heartbeat.backup_is_late(db):
+        result.append(_late_backup(db))
+    return result
+
+
+def _late_backup(db: Session) -> Attention:
+    last = heartbeat.last_backup(db)
+    if last is None:
+        return Attention("backup", 0, "No backup was made yet", None)
+    text = f"Days without a backup · last {last.astimezone(clock.GST):%d %b %H:%M}"
+    return Attention("backup", (clock.now() - last).days, text, None)
 
 
 def _queued(db: Session, processes: Sequence[Process]) -> Attention | None:

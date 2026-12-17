@@ -52,8 +52,8 @@ def prepare_app_login(connection: Connection, settings: MigrationSettings) -> No
             cursor.execute(statement)
 
 
-def main() -> None:
-    settings = MigrationSettings()
+def main(settings: MigrationSettings | None = None) -> None:
+    settings = settings or MigrationSettings()
     engine = create_engine(settings.owner_database_url, hide_parameters=True)
     try:
         with engine.begin() as connection:

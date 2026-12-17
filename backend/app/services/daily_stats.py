@@ -4,16 +4,13 @@ Cases are always deleted per whole day (Dubai time). So a day is either counted 
 from its saved totals, never from both.
 """
 
-import logging
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 
 from sqlalchemy import ColumnElement, Date, Select, cast, delete, func, insert, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.models import AttemptState, BotCallAttempt, CallOutcome, Case, DailyStat, DncResult
-
-log = logging.getLogger(__name__)
 
 
 def today() -> date:
@@ -101,19 +98,3 @@ def save(db: Session) -> None:
     first, end = first_day_with_cases(db), today()
     db.execute(delete(DailyStat).where(DailyStat.day >= first, DailyStat.day < end))
     db.execute(insert(DailyStat).from_select(COLUMNS, _totals(end)))
-
-
-class Nightly:
-    """Saves once when the worker starts, and then after every midnight."""
-
-    def __init__(self) -> None:
-        self.saved_on: date | None = None
-
-    def check(self, db: Session) -> None:
-        if self.saved_on == today():
-            return
-        day = today()
-        save(db)
-        db.commit()
-        self.saved_on = day
-        log.info("Daily totals saved up to %s", day - timedelta(days=1))

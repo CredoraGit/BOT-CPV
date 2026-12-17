@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 13 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA, dashboard, CPV report). Not ready to put online yet.
+**Progress:** step 14 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA, dashboard, CPV report, deletion after 90 days, backups). Not ready to put online yet.
 
 ## Start it
 
@@ -171,10 +171,45 @@ Fill in the `SMTP_...` settings and `ALERT_RECIPIENTS` in `.env`, run `docker co
 
 IT gets one email per outage, about 2 minutes after the first stopped case, and a reminder after 24 hours if it continues. An outage is over when nothing went wrong for an hour. The emails hold case numbers, never customer data.
 
+## Deletion after 90 days
+
+Every night after midnight (Dubai), the worker deletes all cases received more than 90 days ago, also open ones, with everything that belongs to them: calls, transcripts, emails, comments and history. The daily totals and the audit log stay. The number of deleted cases is written to the audit log.
+
+The dashboard shows open cases from day 80 as **Deleted soon**. Cases that only wait for the customer's email answer are not shown there, because nobody can do anything about them until phase 2.
+
+## Backups
+
+The `backup` container makes an encrypted backup every night at 02:00 (Dubai), or as soon as the server is on again. **Each one is tested by restoring it into a temporary database.** Backups are kept for 30 days in `BACKUP_FOLDER`.
+
+**You have to do two things yourself:**
+
+1. Copy the folder to another computer every day. If the server breaks, backups on the same server are lost too.
+2. Keep a copy of `.env` in a safe place, apart from the backups. Without `BACKUP_PASSPHRASE` a backup cannot be opened, and without `ENCRYPTION_KEYS` the customer data in it cannot be read.
+
+If there was no good backup for 26 hours, Admins see it on the dashboard and IT gets an email.
+
+| | |
+|---|---|
+| List the backups | `docker compose exec backup python -m app.backup list` |
+| Make one now | `docker compose exec backup python -m app.backup now` |
+| See what went wrong | `docker compose logs backup` |
+
+### Restoring
+
+1. `docker compose stop api worker`
+2. `docker compose exec backup python -m app.backup restore FILE`, with a name from the list
+3. `docker compose up -d`
+
+On a new server: put back `.env`, copy the file into `BACKUP_FOLDER`, run `docker compose up -d --build --wait`, then the three steps.
+
+- Everything after the backup is lost. Cases that arrived later must be sent again from Power Automate.
+- Open cases are stopped and shown as tech errors, because their customers may have been called after the backup was made. An Admin lets them continue.
+- The replaced database is kept for 7 days.
+
 ## Good to know
 
 - **Locked-out Admin:** `docker compose exec api python -m app.manage recover-admin` gives a new temporary password and resets MFA. It is written to the audit log.
-- **Keep a safe copy of `ENCRYPTION_KEYS` and `FINGERPRINT_KEY`, apart from the database backups.** Without the first, encrypted customer data is lost for good.
+- **Keep a safe copy of `ENCRYPTION_KEYS`, `FINGERPRINT_KEY` and `BACKUP_PASSPHRASE`, apart from the database backups.** Without the first, encrypted customer data is lost for good.
 - `audit_log` can only be added to. The application has no permission to change it, and a trigger also refuses the database owner. Someone with full server access could still remove that trigger, so limit who has it.
 - `DB_OWNER_PASSWORD` is set when the database is first created. Changing it in `.env` later does not change it in the database. `DB_APP_PASSWORD` can be changed: edit `.env` and start again.
 - Colours and sizes come from `design/ds/credora/tokens.json`. After changing that file, run `npm run tokens` in `frontend/`.

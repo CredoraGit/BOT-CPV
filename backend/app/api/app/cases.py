@@ -136,7 +136,9 @@ class Search(BaseModel):
     """Sent in the body, so names and numbers never end up in an address or a server log."""
 
     master_id: int | None = None
-    filter: Literal["all", "progress", "success", "review", "retry", "email", "tech"] = "all"
+    filter: Literal[
+        "all", "progress", "success", "review", "retry", "email", "tech", "expiring"
+    ] = "all"
     text: Annotated[str, Field(max_length=200)] = ""
     page: Annotated[int, Field(ge=0, le=10_000)] = 0
 

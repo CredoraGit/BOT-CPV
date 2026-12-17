@@ -213,6 +213,8 @@ const ATTENTION = {
   review: ['Manual review', 'review'],
   tech: ['Tech errors', 'tech'],
   queued: ['Queued', 'email'],
+  expiring: ['Deleted soon', 'review'],
+  backup: ['Backup', 'tech'],
 } as const;
 
 function NeedsAttention({ data }: { data: DashboardData }) {
@@ -234,7 +236,7 @@ function NeedsAttention({ data }: { data: DashboardData }) {
         {data.attention.map((item) => {
           const [title, colour] = ATTENTION[item.kind];
           const to =
-            item.kind === 'queued'
+            item.kind === 'queued' || item.kind === 'backup'
               ? null
               : item.kind === 'tech' && user.is_admin
                 ? '/tech-errors'

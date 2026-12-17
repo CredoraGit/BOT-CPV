@@ -3,13 +3,13 @@
 import logging
 import smtplib
 import ssl
-from datetime import timedelta
+from datetime import datetime, timedelta
 from email.message import EmailMessage
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core import clock
+from app.core import clock, heartbeat
 from app.core.settings import get_settings
 from app.models import Alert, Case, CaseEvent, CaseStatus, Process
 from app.workflow.recovery import API_NAMES, REASONS, FailedApi, failed_at
@@ -22,6 +22,7 @@ COLLECT = timedelta(minutes=2)
 QUIET = timedelta(hours=1)
 TRY_AGAIN = timedelta(minutes=5)
 REMIND = timedelta(hours=24)
+BACKUP = "BACKUP"
 NUMBERS_SHOWN = 20
 SMTP_TIMEOUT = 15
 
@@ -32,7 +33,8 @@ def check(db: Session) -> None:
     if not db.scalar(select(func.pg_try_advisory_xact_lock(2, 0))):
         db.rollback()
         return
-    due = [alert.id for api in FailedApi if (alert := _update(db, api)) and _is_due(alert)]
+    alerts = [*(_update(db, api) for api in FailedApi), _update_backup(db)]
+    due = [alert.id for alert in alerts if alert and _is_due(alert)]
     db.commit()
     for alert_id in due:
         _send_alert(db, alert_id)
@@ -49,10 +51,22 @@ def _update(db: Session, api: FailedApi) -> Alert | None:
             CaseEvent.occurred_at > now - QUIET,
         )
     ).one()
+    return _open_or_close(db, api, first, last)
+
+
+def _update_backup(db: Session) -> Alert | None:
+    now = clock.now() if heartbeat.backup_is_late(db) else None
+    return _open_or_close(db, BACKUP, now, now)
+
+
+def _open_or_close(
+    db: Session, api: str, first: datetime | None, last: datetime | None
+) -> Alert | None:
+    """Without times there is no problem (any more)."""
     alert = db.scalar(select(Alert).where(Alert.api == api, Alert.resolved_at.is_(None)))
     if last is None:
         if alert is not None:
-            alert.resolved_at = now
+            alert.resolved_at = clock.now()
         return None
     if alert is None:
         alert = Alert(api=api, first_seen=first, last_seen=last)
@@ -74,7 +88,8 @@ def _is_due(alert: Alert) -> bool:
 
 def _send_alert(db: Session, alert_id: int) -> None:
     alert = db.get_one(Alert, alert_id)
-    message = _message(db, FailedApi(alert.api))
+    backup = alert.api == BACKUP
+    message = _backup_message(db) if backup else _message(db, FailedApi(alert.api))
     if message is None:
         # All cases were restarted in the meantime.
         db.rollback()
@@ -128,6 +143,19 @@ def _message(db: Session, api: FailedApi) -> tuple[str, str] | None:
         ]
     )
     return f"[Credora CPV] {API_NAMES[api]}: {cases} stopped", text
+
+
+def _backup_message(db: Session) -> tuple[str, str]:
+    last = heartbeat.last_backup(db)
+    when = f"{last.astimezone(clock.GST):%d %b %Y %H:%M}" if last else "never"
+    text = f"""The nightly backup of the CPV platform did not work.
+The last good backup: {when}.
+
+Without backups, all cases are lost when the server breaks. To see why it failed, run on the server:
+
+docker compose logs backup
+docker compose exec backup python -m app.backup now"""
+    return "[Credora CPV] No backup was made", text
 
 
 def send(subject: str, text: str) -> None:
