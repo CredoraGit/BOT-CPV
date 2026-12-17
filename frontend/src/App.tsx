@@ -7,6 +7,7 @@ import { CpvMasterEdit } from './pages/CpvMasterEdit';
 import { CpvMasters } from './pages/CpvMasters';
 import { Processes } from './pages/Processes';
 import { ProcessEdit } from './pages/ProcessEdit';
+import { TechErrors } from './pages/TechErrors';
 import { Users } from './pages/Users';
 
 export function App() {
@@ -23,6 +24,7 @@ export function App() {
             <Route path="/processes/:id" element={<ProcessEdit />} />
             <Route path="/cpv-masters/new" element={<CpvMasterEdit />} />
             <Route path="/cpv-masters/:id" element={<CpvMasterEdit />} />
+            <Route path="/tech-errors" element={<TechErrors />} />
             <Route path="/users" element={<Users />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

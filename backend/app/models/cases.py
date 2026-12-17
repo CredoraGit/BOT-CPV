@@ -111,6 +111,14 @@ class CaseEvent(Base):
     """One line of a case's history. Holds field names, never their values."""
 
     __tablename__ = "case_events"
+    __table_args__ = (
+        # For the alerts, which look for new tech errors all the time.
+        Index(
+            "ix_case_events_tech_errors",
+            "occurred_at",
+            postgresql_where=text("to_status = 'TECH_ERROR' AND from_status <> 'TECH_ERROR'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)

@@ -55,7 +55,7 @@ def receive(db: Session, client: ApiClient, result: BotResult) -> Case:
     actor = actor_of(client)
     if attempt.state in OPEN_STATES and case.status == CaseStatus.BOT_CALL_IN_PROGRESS:
         attempt.state = AttemptState.DONE
-        _use(db, case, attempt, actor)
+        apply_result(db, case, attempt, actor)
     else:
         _keep_in_history(case, attempt, actor)
     return case
@@ -87,20 +87,25 @@ def _find_attempt(db: Session, client: ApiClient, result: BotResult) -> BotCallA
     return attempt
 
 
-def _use(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) -> None:
+def is_clear(attempt: BotCallAttempt) -> bool:
+    """False for a word we do not know, or a contradiction such as "busy" and "verified"."""
+    if attempt.disposition == Disposition.NOT_SUCCESSFUL:
+        return attempt.call_outcome is not None
+    return attempt.disposition is not None and attempt.call_outcome == CallOutcome.CONNECTED
+
+
+def apply_result(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) -> None:
     details = {"attempt": attempt.attempt_no}
-    connected = attempt.call_outcome == CallOutcome.CONNECTED
     case.next_action_at = None
-    if attempt.disposition == Disposition.SUCCESS and connected:
+    if not is_clear(attempt):
+        tech_error(case, "BOT_UNKNOWN_RESULT", actor)
+    elif attempt.disposition == Disposition.SUCCESS:
         move(case, CaseStatus.CPV_SUCCESS, actor, details=details)
-    elif attempt.disposition == Disposition.FAILED and connected:
+    elif attempt.disposition == Disposition.FAILED:
         reason = ReviewReason.CPV_FAILED
         move(case, CaseStatus.MANUAL_REVIEW, actor, reason=reason, details=details)
-    elif attempt.disposition == Disposition.NOT_SUCCESSFUL and attempt.call_outcome:
-        _retry_or_email(db, case, attempt, actor)
     else:
-        # A word we do not know, or a contradiction such as "busy" and "verified".
-        tech_error(case, "BOT_UNKNOWN_RESULT", actor)
+        _retry_or_email(db, case, attempt, actor)
 
 
 def _retry_or_email(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) -> None:

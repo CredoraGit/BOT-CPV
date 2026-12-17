@@ -1,3 +1,4 @@
+from app.models.alerts import Alert
 from app.models.api_calls import Api, ApiCall, ApiClient, Scope
 from app.models.audit import AuditEntry
 from app.models.base import Base
@@ -20,6 +21,7 @@ from app.models.users import Role, User, UserProcessAccess, UserSession
 
 __all__ = [
     "OPEN_STATES",
+    "Alert",
     "Api",
     "ApiCall",
     "ApiClient",

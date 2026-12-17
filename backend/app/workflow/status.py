@@ -5,7 +5,7 @@ from app.models import Case, CaseEvent, CaseStatus, ReviewReason
 from app.services.audit import Actor
 
 S = CaseStatus
-# Every other move is refused. Steps 10 and 11 add people, phase 2 adds email results.
+# Every other move is refused. Step 11 adds manual review, phase 2 adds email results.
 ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
     None: {S.RECEIVED},
     S.RECEIVED: {S.MANUAL_REVIEW, S.DNC_CHECK, S.BOT_CALL_QUEUED},
@@ -20,6 +20,15 @@ ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
     },
     S.CPV_CALL_FAILED: {S.BOT_CALL_QUEUED},
     S.EMAIL_CPV_QUEUED: {S.EMAIL_CPV_SENT, S.MANUAL_REVIEW, S.TECH_ERROR},
+    # Restarted by an Admin: the failed step again, or the late call result is used after all.
+    S.TECH_ERROR: {
+        S.DNC_CHECK,
+        S.BOT_CALL_QUEUED,
+        S.EMAIL_CPV_QUEUED,
+        S.CPV_SUCCESS,
+        S.CPV_CALL_FAILED,
+        S.MANUAL_REVIEW,
+    },
 }
 
 

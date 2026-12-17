@@ -2,6 +2,7 @@
 
 import re
 from functools import lru_cache
+from typing import Literal
 
 from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, ValidationInfo, field_validator
@@ -66,6 +67,40 @@ class Settings(DatabaseSettings):
     # No result after this time: tech error.
     bot_result_minutes: int = Field(60, ge=1, le=1440)
     max_calls_per_process: int = Field(10, ge=1, le=1000)
+
+    # Alerts to IT. Without a host, sender and recipient, alerts are only shown on screen.
+    smtp_host: str = ""
+    smtp_port: int = Field(587, ge=1, le=65535)
+    # starttls (usually port 587), tls (usually port 465), or none (not in production)
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
+    # Separated by commas
+    alert_recipients: str = ""
+
+    @property
+    def alert_addresses(self) -> list[str]:
+        return _parts(self.alert_recipients, ",")
+
+    @property
+    def alerts_ready(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from and self.alert_addresses)
+
+    @field_validator("smtp_security")
+    @classmethod
+    def check_smtp_security(cls, value: str, info: ValidationInfo) -> str:
+        if value == "none" and info.data.get("environment") == "production":
+            raise ValueError("must be starttls or tls")
+        return value
+
+    @field_validator("smtp_from", "alert_recipients")
+    @classmethod
+    def check_addresses(cls, value: str) -> str:
+        for address in _parts(value, ","):
+            if not re.fullmatch(r"[^@\s<>,]+@[^@\s<>,]+", address):
+                raise ValueError("write plain email addresses, separated by commas")
+        return value
 
     @property
     def dnc_ready(self) -> bool:

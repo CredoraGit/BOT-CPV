@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.database import get_session_factory
 from app.core.heartbeat import WORKER, beat
+from app.services import alerts
 from app.workflow import engine
 
 log = logging.getLogger("app.worker")
@@ -72,6 +73,12 @@ def run(stop: threading.Event, interval: float = HEARTBEAT_SECONDS) -> None:
         except SQLAlchemyError as exc:
             # Keep running: the database may be restarting.
             log.error("Heartbeat failed (%s)", type(exc).__name__)
+        try:
+            with get_session_factory()() as db:
+                alerts.check(db)
+        except Exception as exc:
+            # A problem with an alert must never stop the work itself.
+            log.error("Alerts could not be checked (%s)", type(exc).__name__)
         stop.wait(interval)
     for thread in threads:
         thread.join()

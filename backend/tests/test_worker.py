@@ -45,11 +45,12 @@ def test_worker_survives_a_database_outage(monkeypatch, tmp_path):
 
     def failing_factory():
         calls.append(1)
-        if len(calls) == 3:
+        if len(calls) == 6:
             stop.set()
         raise OperationalError("select 1", {}, Exception("down"))
 
     monkeypatch.setattr(worker, "get_session_factory", failing_factory)
     worker.run(stop, 0.01)
-    assert len(calls) == 3
+    # Three rounds, each with a heartbeat and a look at the alerts.
+    assert len(calls) == 6
     assert not alive_file.exists()

@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 9 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV). Not ready to put online yet.
+**Progress:** step 10 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts). Not ready to put online yet.
 
 ## Start it
 
@@ -126,6 +126,20 @@ The CPV Master list shows "No calls:" with the reason while something is missing
 | `BOT_REFUSED`, `BOT_NOT_REACHED` | The calling system did not take the call | No |
 | `BOT_UNCERTAIN` | No clear answer from the calling system | Possibly |
 | `BOT_NO_RESULT` | Accepted, but no result within 60 minutes | Probably |
+
+### Tech errors
+
+Stopped cases never continue by themselves. When the problem is solved, an Admin opens CPV Master, clicks **Tech errors** and re-initiates one case, or all cases of a process that failed at the same step.
+
+- They continue from the step that failed, with all calling rules. If the call limit is reached, the customer gets the email instead.
+- If the call result arrived late, it is used and the customer is not called again.
+- The confirm window says how many customers may already have been contacted.
+
+## Alert emails to IT
+
+Fill in the `SMTP_...` settings and `ALERT_RECIPIENTS` in `.env`, run `docker compose up -d`, then test with `docker compose exec api python -m app.manage test-alert`.
+
+IT gets one email per outage, about 2 minutes after the first stopped case, and a reminder after 24 hours if it continues. An outage is over when nothing went wrong for an hour. The emails hold case numbers, never customer data.
 
 ## Good to know
 

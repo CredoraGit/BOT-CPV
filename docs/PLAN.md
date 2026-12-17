@@ -1,6 +1,6 @@
 # CPV Calling Platform: Version 1 Plan
 
-**Status: v2.3, APPROVED on 16 Dec 2026; your vendor decisions of 17 Dec 2026 added (D11 to D14). Building one step at a time.**
+**Status: v2.3, APPROVED on 16 Dec 2026; your vendor decisions of 17 Dec 2026 added (D11 to D15). Building one step at a time.**
 
 **Source of truth: the Claude Design canvas "CPV platform screens" and the Credora design system** (imported into `design/` on 16 Dec 2026, version `1797403758-e4b2`). If this plan and the design disagree, the design wins, except where section 0.2 says otherwise and you approve it.
 
@@ -204,7 +204,8 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 ### 2.5 Timeouts and alerts
 - Bot: no callback after 60 minutes -> `TECH_ERROR`. Email: no result after 72 hours -> manual review. Both are `.env` settings. **[A8]**
 - DNC requests are retried automatically 3 times (after 30 seconds, 2 minutes and 5 minutes), because repeating them is harmless.
-- IT alerts go by email, grouped so one outage sends one message. They contain case numbers only, never customer data.
+- IT alerts go by email, grouped so one outage sends one message. They contain case numbers only, never customer data. An outage is one failing step (DNC, bot or email), over all processes. It ends when nothing went wrong for an hour; a reminder follows after 24 hours.
+- When an Admin re-initiates a tech error whose call result arrived late, that result is used instead of calling the customer again.
 
 ### 2.6 Incoming cases
 - Body, as designed: `process`, `cpv_master` and the master's field names at the top level, plus **`submission_id`**, which the design's sample and Copy JSON do not show yet. Those three names are reserved and cannot be used as field names.
@@ -302,7 +303,7 @@ Settings not shown on screen live in `.env` with safe defaults: max concurrent c
 | Table | Main fields |
 |---|---|
 | `jobs` | type, case_id, run_at, state, tries, locked_until, last_error |
-| `alerts` | type, process_id, count, first_seen, last_seen, sent_at, resolved_at |
+| `alerts` | api, first_seen, last_seen, tried_at, sent_at, resolved_at |
 | `daily_stats` | date, process_id, cpv_master_id, status, reason, dnc_hits, calls, connected, avg_duration, count (no customer data; kept forever) |
 | `audit_log` | time, user or API client, action, entity, entity_id, process_id, field, old_masked, new_masked, ip (kept forever) |
 

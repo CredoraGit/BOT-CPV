@@ -16,6 +16,7 @@ from app.core.settings import get_settings
 from app.integrations import email_cpv
 from app.main import app
 from app.models import (
+    Alert,
     ApiCall,
     ApiClient,
     Case,
@@ -32,6 +33,7 @@ from app.services import config, email_request
 from tests.world import configure, vendor_address, world  # noqa: E402, F401
 
 TABLES = (
+    Alert,
     ApiCall,
     ApiClient,
     # Its history is deleted with it.

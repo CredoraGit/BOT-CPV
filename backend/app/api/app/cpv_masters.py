@@ -12,6 +12,7 @@ from app.api.app.processes import Saved
 from app.models import FieldType
 from app.services import config
 from app.services.cases import MasterFigures, figures_by_master
+from app.workflow import recovery
 from app.workflow.engine import missing_email_settings, missing_settings
 
 router = APIRouter(prefix="/cpv-masters", dependencies=[Depends(admin_user)])
@@ -76,6 +77,7 @@ class ProcessName(BaseModel):
 class MastersPage(BaseModel):
     masters: list[MasterOut]
     processes: list[ProcessName]
+    tech_errors: int
 
 
 @router.get("")
@@ -106,7 +108,7 @@ def list_masters(db: Db) -> MastersPage:
         ProcessName(id=process.id, name=process.name, master_count=len(process.masters))
         for process in config.list_processes(db)
     ]
-    return MastersPage(masters=masters, processes=processes)
+    return MastersPage(masters=masters, processes=processes, tech_errors=recovery.count(db))
 
 
 @router.post("", status_code=201)

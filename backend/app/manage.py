@@ -5,9 +5,11 @@ docker compose exec api python -m app.manage recover-admin
 docker compose exec api python -m app.manage create-api-key
 docker compose exec api python -m app.manage list-api-keys
 docker compose exec api python -m app.manage disable-api-key
+docker compose exec api python -m app.manage test-alert
 """
 
 import sys
+from smtplib import SMTPException
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select
@@ -17,7 +19,9 @@ from app.core.clock import GST
 from app.core.database import get_session_factory
 from app.core.errors import Refused
 from app.core.passwords import new_temporary_password
+from app.core.settings import get_settings
 from app.models import ApiClient, Role, Scope
+from app.services import alerts
 from app.services.api_clients import create_client, disable_client
 from app.services.audit import SERVER_COMMAND
 from app.services.users import UserData, UserError, create_user, recover_admin
@@ -79,7 +83,18 @@ def disable_api_key(db: Session) -> None:
     print("Disabled. Requests with this key are refused from now on.")
 
 
+def test_alert(db: Session) -> None:
+    if not get_settings().alerts_ready:
+        raise Refused("Fill in SMTP_HOST, SMTP_FROM and ALERT_RECIPIENTS in .env first.")
+    try:
+        alerts.send("[Credora CPV] Test", "This is a test. Alerts about tech errors will arrive.")
+    except (OSError, SMTPException) as error:
+        raise Refused(f"The mail server did not accept it ({type(error).__name__}).") from None
+    print(f"Sent to {', '.join(get_settings().alert_addresses)}.")
+
+
 COMMANDS = {
+    "test-alert": test_alert,
     "create-admin": create_admin,
     "recover-admin": recover,
     "create-api-key": create_api_key,

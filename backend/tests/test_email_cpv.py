@@ -27,7 +27,7 @@ def mail(world, db, configure, vendor_address):
     configure(
         email_api_hosts=vendor_address,
         email_api_secrets=SecretStr(f"SIG={mocks.EMAIL_SIG};KEY={mocks.EMAIL_KEY}"),
-        email_api_timeout_seconds=0.5,
+        email_api_timeout_seconds=1.5,
     )
     world.process.email_api = EmailApi(
         name="Email", raw_request=REQUEST.format(server=vendor_address)

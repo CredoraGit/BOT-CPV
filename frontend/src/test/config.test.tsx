@@ -69,6 +69,7 @@ const base = {
       { id: 1, name: 'ENBD', master_count: 1 },
       { id: 2, name: 'EIB', master_count: 0 },
     ],
+    tech_errors: 0,
   },
 };
 const click = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }));

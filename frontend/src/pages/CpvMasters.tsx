@@ -40,6 +40,12 @@ export interface Master extends BotSettings {
 export interface MastersPage {
   masters: Master[];
   processes: { id: number; name: string; master_count: number }[];
+  /** Cases that stopped because another system failed. */
+  tech_errors: number;
+}
+
+export function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
 /** "2 min ago", "3 h ago" or "5 days ago". */
@@ -85,6 +91,17 @@ function AdminList() {
         <ButtonLink to="/cpv-masters/new">Create CPV Master</ButtonLink>
       </header>
       {error && <ErrorNote>{error}</ErrorNote>}
+      {data && data.tech_errors > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-danger-soft px-4 py-3 text-danger">
+          <span className="text-[13px]">
+            <strong>{plural(data.tech_errors, 'case')}</strong> stopped because another system failed. Re-initiate them when
+            the problem is solved.
+          </span>
+          <Link className="text-link" to="/tech-errors">
+            Tech errors
+          </Link>
+        </div>
+      )}
       {data && (
         <div className="flex flex-wrap items-start gap-6">
           <section className="card rise min-w-0 flex-[3_1_560px] overflow-x-auto">

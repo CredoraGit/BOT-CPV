@@ -43,11 +43,11 @@ def configure(monkeypatch, vendor_address):
         "dnc_check_url": f"{vendor_address}/etisalat/serviceapis/dncr/v0/check",
         "dnc_client_id": mocks.DNC_CLIENT_ID,
         "dnc_client_secret": SecretStr(mocks.DNC_CLIENT_SECRET),
-        "dnc_timeout_seconds": 0.5,
+        "dnc_timeout_seconds": 1.5,
         "bot_api_url": f"{vendor_address}/crm/Commonapi/BulkSend",
         "bot_api_key": SecretStr(mocks.BOT_KEY),
         "bot_agency_name": "credora financing brokers llc",
-        "bot_timeout_seconds": 0.5,
+        "bot_timeout_seconds": 1.5,
     }
 
     def change(**new):
@@ -65,7 +65,7 @@ def world(db, configure, moving_clock, monkeypatch):
     """A process that may call now, and helpers to send cases through it."""
     moving_clock.ahead = NOON - datetime.now(UTC)
     mocks.reset()
-    monkeypatch.setattr(mocks, "settings", mocks.Settings(timeout_seconds=0.8))
+    monkeypatch.setattr(mocks, "settings", mocks.Settings(timeout_seconds=2))
     dnc.tokens.token = ""
     return World(db, moving_clock)
 
