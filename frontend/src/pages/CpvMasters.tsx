@@ -34,6 +34,7 @@ export interface Master extends BotSettings {
   cases_to_review: number;
   last_case_at: string | null;
   no_calls_because: string | null;
+  no_emails_because: string | null;
 }
 
 export interface MastersPage {
@@ -127,6 +128,9 @@ function MasterTable({ masters }: { masters: Master[] }) {
               </div>
               {master.no_calls_because && (
                 <div className="mt-0.5 text-xs font-medium text-warning">No calls: {master.no_calls_because}</div>
+              )}
+              {master.no_emails_because && (
+                <div className="mt-0.5 text-xs font-medium text-warning">No emails: {master.no_emails_because}</div>
               )}
             </th>
             <td>

@@ -41,6 +41,7 @@ class Email(StrEnum):
     TWICE = "Result arrives twice"
     LATE = "Result arrives late"
     ERROR = "Error 500, no email"
+    REFUSED = "Request refused, no email"
     TIMEOUT = "No answer to the request, but the email is sent"
 
 
@@ -78,6 +79,7 @@ EMAILS: dict[str, Email] = {
     "twice": Email.TWICE,
     "late": Email.LATE,
     "error": Email.ERROR,
+    "refused": Email.REFUSED,
     "timeout": Email.TIMEOUT,
 }
 

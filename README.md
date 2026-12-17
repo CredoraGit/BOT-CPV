@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 8 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries). Not ready to put online yet.
+**Progress:** step 9 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV). Not ready to put online yet.
 
 ## Start it
 
@@ -42,6 +42,43 @@ Stop it with `docker compose stop`. Your data is kept.
 3. On the Process screen, paste the request and write `{{secret:EIB_EMAIL_KEY}}` where the key belongs. Keys are never shown on screen.
 4. Save the process, then click **Test**. This really sends the request, with sample values and your own email address.
 
+### With a Power Automate flow
+
+Power Automate's address holds a key: the part after `sig=`. In `.env`, write it with `/`, `+` and `=` instead of `%2F`, `%2B` and `%3D`:
+
+```
+EMAIL_API_HOSTS=<server of the flow, without https://>
+EMAIL_API_SECRETS='EMAIL_FLOW_SIG=<the part after sig=>;EMAIL_FLOW_KEY=<the x-api-key>'
+```
+
+On the Process screen. The names in `{{ }}` must be the same as in every CPV Master of the process:
+
+```
+POST https://<server>/<path>/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig={{secret:EMAIL_FLOW_SIG}}
+Content-Type: application/json
+x-api-key: {{secret:EMAIL_FLOW_KEY}}
+
+{
+  "customerEmail": "{{Customer Email}}",
+  "customerName": "{{Customer Name}}",
+  "applicationNumber": "{{Application Number}}",
+  "staffName": "{{Sales Agent Name}}",
+  "agentCode": "{{Agent Code}}",
+  "cardName": "{{Card Name}}"
+}
+```
+
+**Waiting emails are sent as soon as the request is saved**, at any hour. Each case gets one email, without a reminder.
+
+| Result | What happens |
+|---|---|
+| The flow accepted it | Email CPV sent. The customer's answer is phase 2, so the case stays there |
+| No usable email address | Manual review |
+| `EMAIL_REFUSED`, `EMAIL_NOT_REACHED` | Tech error; no email was sent |
+| `EMAIL_UNCERTAIN` | Tech error; the email may have been sent, so it is not repeated |
+
+"Accepted" means the flow has started. If the flow fails later, only Power Automate's run history shows it.
+
 ## Connect Power Automate
 
 1. Create a key: `docker compose exec api python -m app.manage create-api-key` and choose 1, sending cases. It is shown once.
@@ -73,7 +110,7 @@ Other commands: `list-api-keys` and `disable-api-key`. To replace a key, create 
 
 ## Switch on the DNC check and bot calls
 
-**Do not do this yet: the vendor has not confirmed the format of its results, and the Email CPV step is not built. Real calls start in step 16.**
+**Do not do this yet: the vendor has not confirmed the format of its results, and the remaining steps are not built. Real calls start in step 16.**
 
 Until `DNC_CLIENT_ID`, `DNC_CLIENT_SECRET` and `BOT_API_KEY` are filled in in `.env`, cases wait and nobody is called. After a change run `docker compose up -d`.
 

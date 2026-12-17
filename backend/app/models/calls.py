@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 from enum import StrEnum
 
@@ -115,3 +116,34 @@ class Transcript(Base):
         ForeignKey("bot_call_attempts.id", ondelete="CASCADE"), primary_key=True
     )
     content: Mapped[str] = mapped_column(EncryptedText)
+
+
+class EmailState(StrEnum):
+    # Saved before the request is sent, so a restart can never cause a second email.
+    SENDING = "SENDING"
+    SENT = "SENT"
+    # No usable answer: the email may or may not have been sent.
+    UNCERTAIN = "UNCERTAIN"
+    # Certainly no email.
+    NOT_SENT = "NOT_SENT"
+
+
+class EmailAttempt(Base):
+    __tablename__ = "email_attempts"
+    __table_args__ = (
+        Index(
+            "uq_email_attempts_one_per_round",
+            "case_id",
+            "round_no",
+            unique=True,
+            postgresql_where=text("state IN ('SENDING', 'SENT')"),
+        ),
+    )
+
+    # Sent as {{attempt_id}}. The customer's answer can be matched with it later (plan, D15).
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    round_no: Mapped[int] = mapped_column(SmallInteger)
+    email: Mapped[str] = mapped_column(EncryptedText)
+    state: Mapped[str] = mapped_column(String(20))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

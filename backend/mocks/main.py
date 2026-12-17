@@ -17,7 +17,7 @@ from urllib.parse import parse_qs
 
 import httpx
 from fastapi import Body, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from mocks import scenarios
 from mocks.scenarios import Bot, Dnc, Email
@@ -29,6 +29,8 @@ DNC_CLIENT_ID = "mock-dnc-client"
 DNC_CLIENT_SECRET = "mock-dnc-secret"  # noqa: S105
 BOT_KEY = "mock-bot-key"
 EMAIL_KEY = "mock-email-key"
+# With characters that have a special meaning in an address.
+EMAIL_SIG = "mock/sig+1="
 
 
 @dataclass
@@ -293,24 +295,30 @@ EMAIL_RESULTS = {
 }
 
 
-@app.post("/email/send")
+@app.post("/powerautomate/workflows/test/triggers/manual/paths/invoke", status_code=202)
 def send_email(
-    body: Annotated[dict[str, Any], Body()], authorization: Annotated[str, Header()] = ""
-) -> dict[str, Any]:
-    if authorization != f"Bearer {EMAIL_KEY}":
+    body: Annotated[dict[str, Any], Body()],
+    sig: str = "",
+    x_api_key: Annotated[str, Header()] = "",
+) -> Response:
+    """Like a Power Automate flow: one key in the address, one in a header, and an empty answer."""
+    if sig != EMAIL_SIG or x_api_key != EMAIL_KEY:
         raise HTTPException(401, "Unauthorized")
-    address, attempt_id = body.get("email"), body.get("attempt_id")
-    if not isinstance(address, str) or "@" not in address or not attempt_id:
-        raise HTTPException(400, "email and attempt_id are needed")
+    address, attempt_id = body.get("customerEmail"), body.get("attemptId")
+    if not isinstance(address, str) or not address.endswith("@example.com"):
+        raise HTTPException(400, "Only addresses ending in @example.com are accepted")
     scenario = scenarios.for_email(address)
     if scenario is Email.ERROR:
         raise HTTPException(500, "Internal error")
+    if scenario is Email.REFUSED:
+        raise HTTPException(400, "Invalid request")
     remember("email", request=body)
     first = settings.late_seconds if scenario is Email.LATE else settings.result_seconds
-    for order, result in enumerate(EMAIL_RESULTS.get(scenario, ["DELIVERED", "SUCCESS"]), start=1):
+    results = EMAIL_RESULTS.get(scenario, ["DELIVERED", "SUCCESS"]) if attempt_id else []
+    for order, result in enumerate(results, start=1):
         message = {"attempt_id": attempt_id, "result": result, "reason": ""}
         url, key = settings.email_result_url, settings.email_result_key
         send_result("email_result", url, key, message, first * order)
     if scenario is Email.TIMEOUT:
         time.sleep(settings.timeout_seconds)
-    return {"accepted": True, "message_id": secrets.token_hex(8)}
+    return Response(status_code=202)

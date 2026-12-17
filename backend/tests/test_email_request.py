@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from pydantic import SecretStr
 
 from app.core.errors import Refused
 from app.services.email_request import parse
@@ -65,7 +66,9 @@ def test_form_body_and_address_are_escaped(vendor):
         (request("POST https://user:pw@api.vendor.com/"), "password"),
         (request("POST https://{{case_id}}.vendor.com/"), "server name"),
         (request("POST https://api.vendor.com/{{Customer Email}}"), "part of the address"),
-        (request("POST https://api.vendor.com/?k={{secret:EIB_KEY}}"), "part of the address"),
+        (request("POST https://api.vendor.com/?sig=abc"), "real key"),
+        (request("POST https://api.vendor.com/?k={{secret:eib}}"), "capital letters"),
+        (request("POST https://{{secret:EIB_KEY}}.vendor.com/"), "server name"),
         (request("POST https://api.vendor.com/?api_key=xyz"), "real key"),
         (request(headers="Not a header"), "Name: value"),
         (request(headers="content-type: text/plain"), "twice"),
@@ -112,3 +115,24 @@ def test_approval_is_checked_again_when_sending(vendor):
     vendor(email_api_hosts="")
     with pytest.raises(Refused, match="not approved"):
         template.fill(VALUES)
+
+
+def test_power_automate_request(vendor):
+    """Its address holds a key and port 443."""
+    vendor(
+        email_api_hosts="flow.example.com:443",
+        email_api_secrets=SecretStr("FLOW_SIG=a/b+c=;FLOW_KEY=k1"),
+    )
+    raw = (
+        "POST https://flow.example.com:443/workflows/1/paths/invoke"
+        "?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig={{secret:FLOW_SIG}}\n"
+        "Content-Type: application/json\nx-api-key: {{secret:FLOW_KEY}}\n\n"
+        '{\n  "customerEmail"     : "{{Customer Email}}"\n}'
+    )
+    template = parse(raw)
+    assert template.address == "https://flow.example.com/workflows/1/paths/invoke"
+    filled = template.fill(VALUES)
+    assert filled.url.endswith(
+        "?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=a%2Fb%2Bc%3D"
+    )
+    assert filled.headers["x-api-key"] == "k1"

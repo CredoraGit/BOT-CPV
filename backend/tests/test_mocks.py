@@ -92,8 +92,9 @@ def call(vendors, number="500000010", key=mocks.BOT_KEY, **changes):
 
 
 def email(vendors, address, key=mocks.EMAIL_KEY):
-    body = {"email": address, "attempt_id": "a1"}
-    return vendors.post("/email/send", json=body, headers={"Authorization": f"Bearer {key}"})
+    body = {"customerEmail": address, "attemptId": "a1"}
+    url = "/powerautomate/workflows/test/triggers/manual/paths/invoke"
+    return vendors.post(url, params={"sig": mocks.EMAIL_SIG}, json=body, headers={"x-api-key": key})
 
 
 @pytest.mark.parametrize(
@@ -216,17 +217,19 @@ def test_real_or_badly_written_numbers_are_refused(vendors, number):
         ("twice", ["SUCCESS", "SUCCESS"]),
         ("late", ["DELIVERED", "SUCCESS"]),
         ("error", []),
+        ("refused", []),
         ("timeout", ["DELIVERED", "SUCCESS"]),
     ],
 )
 def test_every_email_result(vendors, results, word, expected):
     reply = email(vendors, f"{word}@example.com")
-    assert reply.status_code == (500 if word == "error" else 200)
+    assert reply.status_code == {"error": 500, "refused": 400}.get(word, 202)
     received = wait_for(results, len(expected))
     assert [(r["attempt_id"], r["result"]) for r in received] == [("a1", r) for r in expected]
 
 
 def test_email_needs_the_key(vendors):
+    assert email(vendors, "omar@gmail.com").status_code == 400
     assert email(vendors, "omar@example.com", key="wrong").status_code == 401
 
 

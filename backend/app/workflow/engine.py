@@ -6,6 +6,7 @@ database transaction is open; afterwards the case is read again before anything 
 """
 
 import logging
+import uuid
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
@@ -16,9 +17,10 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.core.encryption import fingerprint
 from app.core.settings import get_settings
-from app.integrations import bot, dnc
+from app.integrations import bot, dnc, email_cpv
 from app.models import (
     OPEN_STATES,
+    Api,
     AttemptState,
     BotCallAttempt,
     Case,
@@ -26,9 +28,13 @@ from app.models import (
     CpvMaster,
     DncCheck,
     DncResult,
+    EmailAttempt,
+    EmailState,
     FieldType,
     Process,
+    ReviewReason,
 )
+from app.services import email_request
 from app.services.api_log import log_exchanges
 from app.services.audit import SYSTEM, Actor
 from app.workflow.calling_hours import next_opening
@@ -80,10 +86,11 @@ def run(db: Session, claimed: Claim) -> None:
         CaseStatus.BOT_CALL_QUEUED: _call,
         CaseStatus.BOT_CALL_IN_PROGRESS: _no_result,
         CaseStatus.CPV_CALL_FAILED: _retry,
+        CaseStatus.EMAIL_CPV_QUEUED: _send_email,
     }
     action = actions.get(CaseStatus(case.status))
     if action is None:
-        # Nothing to do by itself. Emails follow in step 9.
+        # Nothing happens by itself.
         case.next_action_at = None
     else:
         action(db, case)
@@ -92,11 +99,15 @@ def run(db: Session, claimed: Claim) -> None:
 
 def wake(db: Session, process_id: int | None = None) -> None:
     """Looks again at cases that wait for settings or opening time. The caller commits."""
-    query = update(Case).where(Case.status.in_(WAITING_FOR_SETTINGS))
-    if process_id is None:
-        query = query.where(Case.next_action_at.is_(None))
-    else:
-        query = query.where(Case.process_id == process_id)
+    # An email without a set time waits for settings. One with a time may be being sent right now.
+    waiting = Case.status.in_([*WAITING_FOR_SETTINGS, CaseStatus.EMAIL_CPV_QUEUED])
+    query = update(Case).where(waiting & Case.next_action_at.is_(None))
+    if process_id is not None:
+        # New calling hours also count for cases that wait for opening time.
+        query = update(Case).where(
+            Case.process_id == process_id,
+            Case.status.in_(WAITING_FOR_SETTINGS) | (waiting & Case.next_action_at.is_(None)),
+        )
     db.execute(query.values(next_action_at=clock.now()), execution_options=_NO_SYNC)
 
 
@@ -390,3 +401,92 @@ def _no_result(db: Session, case: Case) -> None:
     else:
         attempt.state = AttemptState.NO_RESULT
         tech_error(case, "BOT_NO_RESULT")
+
+
+# --- Email CPV -------------------------------------------------------------------------------
+
+
+def missing_email_settings(process: Process, master: CpvMaster) -> str | None:
+    """Why no emails can be sent for this CPV Master. Also shown on screen."""
+    if not process.is_active or not master.is_active:
+        return "Not active"
+    if process.email_api is None:
+        return "The process has no Email CPV API"
+    try:
+        template = email_request.parse(process.email_api.raw_request)
+        template.check_environment()
+    except email_request.RequestProblem as problem:
+        return str(problem)
+    missing = sorted(template.fields - {field.name for field in master.fields})
+    return f'The field "{missing[0]}" does not exist' if missing else None
+
+
+def _send_email(db: Session, case: Case) -> None:
+    """Sends one email per round (plan, D8), at any hour. The customer's answer is phase 2 (D15)."""
+    attempt = db.scalar(
+        select(EmailAttempt).where(
+            EmailAttempt.case_id == case.id,
+            EmailAttempt.round_no == case.round_no,
+            EmailAttempt.state == EmailState.SENDING,
+        )
+    )
+    if attempt is not None:
+        # The worker stopped while sending. The email may have been sent, so it is not repeated.
+        attempt.state = EmailState.UNCERTAIN
+        tech_error(case, "EMAIL_UNCERTAIN")
+        return
+    if case.email is None:
+        move(case, CaseStatus.MANUAL_REVIEW, SYSTEM, reason=ReviewReason.NO_EMAIL)
+        case.next_action_at = None
+        return
+    process = db.get_one(Process, case.process_id, populate_existing=True)
+    master = db.get_one(CpvMaster, case.cpv_master_id, populate_existing=True)
+    if missing_email_settings(process, master):
+        case.next_action_at = None
+        return
+
+    template = email_request.parse(process.email_api.raw_request)
+    attempt = EmailAttempt(
+        id=uuid.uuid4(),
+        case_id=case.id,
+        round_no=case.round_no,
+        email=case.email,
+        state=EmailState.SENDING,
+        requested_at=clock.now(),
+    )
+    values = {
+        # The checked address, not the text as typed in the form.
+        field.name: case.email
+        if field.field_type == FieldType.EMAIL
+        else case.field_values.get(field.name, "")
+        for field in master.fields
+    }
+    request = template.fill(values | {"case_id": case.number, "attempt_id": str(attempt.id)})
+    db.add(attempt)
+    # Saved before the request is sent: whatever happens now, this email is never repeated.
+    db.commit()
+
+    shown = {"fields": sorted(template.fields), "attempt_id": str(attempt.id)}
+    exchange = email_cpv.send_request(Api.EMAIL_CPV, request, template.address, shown)
+
+    lock_case(db, case.id)
+    log_exchanges(db, case, [exchange], values.values())
+    db.refresh(attempt, with_for_update=True)
+    if attempt.state != EmailState.SENDING:
+        # It took so long that another worker already marked it as uncertain.
+        return
+    status = exchange.status
+    if status is not None and 200 <= status < 300:
+        attempt.state = EmailState.SENT
+        move(case, CaseStatus.EMAIL_CPV_SENT, SYSTEM)
+        case.next_action_at = None
+    elif not exchange.reached:
+        attempt.state = EmailState.NOT_SENT
+        tech_error(case, "EMAIL_NOT_REACHED")
+    elif status is not None and 400 <= status < 500:
+        attempt.state = EmailState.NOT_SENT
+        tech_error(case, "EMAIL_REFUSED")
+    else:
+        # No answer or a server error: the email may have been sent.
+        attempt.state = EmailState.UNCERTAIN
+        tech_error(case, "EMAIL_UNCERTAIN")

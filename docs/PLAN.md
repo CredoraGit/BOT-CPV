@@ -237,6 +237,9 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 - The host must be on the approved list in `.env`. A request that appears to contain a literal key is refused. **[D5, D7]**
 - **Test** uses sample values and the signed-in Admin's own email address, never a real customer.
 
+- The emails are sent by your Power Automate flow. Its address holds a key (`sig`), so `{{secret:NAME}}` is also allowed in the address; our logs keep the address without the part after "?".
+- **[D15]** In phase 1 a sent email is the last step: the case stays at `EMAIL_CPV_SENT`. Everything in this plan about email results, "Pending reply", `EMAIL_CPV_SUCCESS` and the 72-hour limit is phase 2.
+
 ### 2.10 Bot call API (your calling system) [D12, D13]
 - One request per call: `POST .../crm/Commonapi/BulkSend`, with the key from `.env`.
 - **Process screen:** bot process ID. **CPV Master screen:** bot campaign ID, bot file name (sent exactly as typed), and which fields fill `card_name`, `sales_agent_name` and `agent_code`. If an ID or the file name is empty, no calls are placed and the screen says why.
@@ -476,7 +479,7 @@ cpv-platform/
 | 6 | Mock DNC, bot and email APIs | Every outcome can be triggered on demand |
 | 7 | Workflow engine, job queue, DNC and bot calls | A case goes from received to success |
 | 8 | Bot callback, retries, calling-hours queue | Retries stop at the limit and never run outside hours |
-| 9 | Email CPV, result callback, fallback | DNC and final-retry cases finish by email |
+| 9 | Email CPV: sending only **[D15]** | DNC and final-retry cases get exactly one email |
 | 10 | Tech errors, alerts, Admin re-initiate (single and all) | An outage raises one alert, and cases recover |
 | 11 | CPV Master user view, cases screen, history, edit, comment, re-initiate | QA fixes and re-initiates a case; masking matches rights |
 | 12 | Dashboard, export, daily totals | Figures match the case data for every filter |
@@ -552,6 +555,7 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 | D12 | Bot process ID is set per process; campaign ID and file name per CPV Master, sent as typed |
 | D13 | Only one open call per phone number, because the calling system cannot return our attempt ID |
 | D14 | Vendor samples still missing are planned later; practice services use a draft format until then |
+| D15 | Phase 1 only **sends** the Email CPV. Receiving the customer's answer is phase 2: no email results, no 72-hour limit. Cases stay at "Email CPV sent" |
 
 ### Assumptions
 | # | Assumption |
@@ -582,7 +586,7 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 | 2 | Sample error answers | Bot vendor | Step 16 |
 | 3 | Does the file name of a campaign ever change? | Bot vendor | Step 16 |
 | 4 | Does the DNC API also cover du numbers? If not, how do we treat them? | Etisalat, compliance | Step 16 |
-| 5 | Email CPV API details | Email vendor | Step 16 (useful before step 9) |
+| 5 | **Phase 2 [D15]:** how the customer confirms, sending our `attempt_id` back, the result address `/api/v1/callbacks/email-cpv`, and the 72-hour limit | You | Phase 2 |
 
 ---
 

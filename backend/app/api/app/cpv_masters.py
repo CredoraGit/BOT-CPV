@@ -12,7 +12,7 @@ from app.api.app.processes import Saved
 from app.models import FieldType
 from app.services import config
 from app.services.cases import MasterFigures, figures_by_master
-from app.workflow.engine import missing_settings
+from app.workflow.engine import missing_email_settings, missing_settings
 
 router = APIRouter(prefix="/cpv-masters", dependencies=[Depends(admin_user)])
 
@@ -64,6 +64,7 @@ class MasterOut(BotSettings):
     last_case_at: datetime | None
     # Empty when calls can be placed.
     no_calls_because: str | None
+    no_emails_because: str | None
 
 
 class ProcessName(BaseModel):
@@ -96,6 +97,7 @@ def list_masters(db: Db) -> MastersPage:
             cases_to_review=figures.get(master.id, none).review,
             last_case_at=figures.get(master.id, none).last_case_at,
             no_calls_because=missing_settings(master.process, master),
+            no_emails_because=missing_email_settings(master.process, master),
             **{name: getattr(master, name) for name in BotSettings.model_fields},
         )
         for master in config.list_masters(db)

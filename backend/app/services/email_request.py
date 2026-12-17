@@ -31,7 +31,8 @@ _AUTOMATIC_HEADERS = {
     "accept-encoding",
 }
 _KEY_NAME = re.compile(
-    r"api[-_ ]?key|token|secret|passw|pwd|credential|authorization|cookie|signature", re.IGNORECASE
+    r"api[-_ ]?key|token|secret|passw|pwd|credential|authorization|cookie|signature|^sig$",
+    re.IGNORECASE,
 )
 _UUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 _LONG_CODE = re.compile(r"(?=\S*[0-9])(?=\S*[A-Za-z])[A-Za-z0-9_\-.+/=]{32,}")
@@ -75,7 +76,9 @@ class Template:
     @property
     def origin(self) -> str:
         parts = urlsplit(self.url)
-        return f"{parts.scheme}://{parts.netloc}".lower()
+        origin = f"{parts.scheme}://{parts.netloc}".lower()
+        # 443 is what https uses anyway.
+        return origin.removesuffix(":443") if parts.scheme == "https" else origin
 
     @property
     def address(self) -> str:
@@ -170,11 +173,10 @@ def _read_first_line(line: str) -> tuple[str, str]:
         raise RequestProblem("The address must not contain a password or a # part.")
     if "{{" in urlsplit(url).netloc:
         raise RequestProblem("The server name cannot contain a placeholder.")
-    if set(_PLACEHOLDER.findall(url)) - SYSTEM_PLACEHOLDERS:
-        raise RequestProblem(
-            "Customer data and keys cannot be part of the address, because addresses are stored in "
-            "logs. Put them in the body or headers."
-        )
+    for used in set(_PLACEHOLDER.findall(url)) - SYSTEM_PLACEHOLDERS:
+        # Power Automate needs a key in the address. We leave it out of our own logs.
+        if not used.lower().startswith("secret"):
+            raise RequestProblem("Customer data cannot be part of the address. Use the body.")
     for name, value in parse_qsl(urlsplit(url).query):
         _refuse_key(name, value, unless="{{")
     return method.upper(), url

@@ -10,9 +10,9 @@ from pydantic import SecretStr
 from sqlalchemy import select
 
 from app.core.settings import get_settings
-from app.integrations import bot, dnc
+from app.integrations import bot, dnc, email_cpv
 from app.models import BotCallAttempt, Case, CpvMaster, CpvMasterField, Process, Scope
-from app.services import cases
+from app.services import cases, email_request
 from app.services.api_clients import create_client, find_client
 from app.services.audit import SERVER_COMMAND
 from app.worker import main as worker
@@ -53,7 +53,7 @@ def configure(monkeypatch, vendor_address):
     def change(**new):
         values.update(new)
         settings = get_settings().model_copy(update=values)
-        for module in (engine, dnc, bot, results):
+        for module in (engine, dnc, bot, results, email_request, email_cpv):
             monkeypatch.setattr(module, "get_settings", lambda: settings)
 
     change()
@@ -96,6 +96,7 @@ class World:
             bot_agent_code_field="Agent",
         )
         types = {"Name": "CUSTOMER_NAME", "Mobile": "MOBILE", "Card": "TEXT", "Agent": "TEXT"}
+        types["Email"] = "EMAIL"
         master.all_fields = [
             CpvMasterField(name=field, field_type=type_, is_masked=False, sort_order=order)
             for order, (field, type_) in enumerate(types.items())
@@ -104,7 +105,7 @@ class World:
         self.db.commit()
         return process, master
 
-    def add(self, ending="10", process="ENBD"):
+    def add(self, ending="10", process="ENBD", email="omar@example.com"):
         self.count += 1
         data = {
             "process": process,
@@ -114,6 +115,7 @@ class World:
             "Mobile": f"05000000{ending}",
             "Card": "Platinum",
             "Agent": "A-7",
+            "Email": email,
         }
         case = cases.receive(self.db, self.client, data, None).case
         self.db.commit()

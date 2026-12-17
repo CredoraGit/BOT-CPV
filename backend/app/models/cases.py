@@ -41,6 +41,7 @@ class ReviewReason(StrEnum):
 
     INVALID_DATA = "INVALID_DATA"
     CPV_FAILED = "CPV_FAILED"
+    NO_EMAIL = "NO_EMAIL"
 
 
 def _one_of(column: str, values: type[StrEnum]) -> str:

@@ -13,6 +13,7 @@ from app.api.app.auth import attempts
 from app.core import clock
 from app.core.database import get_session_factory
 from app.core.settings import get_settings
+from app.integrations import email_cpv
 from app.main import app
 from app.models import (
     ApiCall,
@@ -94,7 +95,7 @@ def vendor(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
     def change(**new: object) -> None:
         values.update(new)
         settings = get_settings().model_copy(update=values)
-        for module in (config, email_request, processes):
+        for module in (config, email_request, email_cpv, processes):
             monkeypatch.setattr(module, "get_settings", lambda: settings)
 
     change()

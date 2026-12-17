@@ -9,6 +9,8 @@ from app.models.calls import (
     Disposition,
     DncCheck,
     DncResult,
+    EmailAttempt,
+    EmailState,
     Transcript,
 )
 from app.models.cases import Case, CaseEvent, CaseStatus, ReviewReason
@@ -35,6 +37,8 @@ __all__ = [
     "DncCheck",
     "DncResult",
     "EmailApi",
+    "EmailAttempt",
+    "EmailState",
     "FieldType",
     "Process",
     "ReviewReason",

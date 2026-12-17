@@ -84,7 +84,7 @@ export function EmailApiDialog({ processId, value, hosts, secrets, onClose, onSa
         <div className="rounded-md bg-info-soft px-3.5 py-3 text-xs leading-[18px] text-info">
           <p>
             <strong>Never paste a real key here.</strong> IT stores keys in the server&apos;s .env file, and you write{' '}
-            {'{{secret:NAME}}'} in their place.
+            {'{{secret:NAME}}'} in their place, also in the address (for Power Automate, after sig=).
           </p>
           <p>
             Available keys: <strong>{secrets.join(', ') || 'none yet'}</strong>
@@ -92,7 +92,7 @@ export function EmailApiDialog({ processId, value, hosts, secrets, onClose, onSa
           <p>
             Approved servers: <strong>{hosts.join(', ') || 'none yet'}</strong>
           </p>
-          <p>Also available: {'{{case_id}}'} and {'{{attempt_id}}'}. The vendor must send these back with the result.</p>
+          <p>Also available: {'{{case_id}}'} and {'{{attempt_id}}'}.</p>
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="flex justify-end gap-3">

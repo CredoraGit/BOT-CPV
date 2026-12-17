@@ -33,7 +33,9 @@ Start them next to a **test copy** of the platform, never the real one:
 
 ## The word before the @ chooses the email result
 
-`failed`, `bounced`, `noresponse`, `noresult`, `twice`, `late`, `error`, `timeout`, for example `bounced@example.com`. Every other address is verified.
+`failed`, `bounced`, `noresponse`, `noresult`, `twice`, `late`, `error`, `refused`, `timeout`, for example `bounced@example.com`. Every other address is verified. Only addresses ending in `@example.com` are accepted.
+
+The service looks like a Power Automate flow: `POST /powerautomate/workflows/test/triggers/manual/paths/invoke?sig=...`. The platform receives email results in phase 2 only.
 
 ## Let the practice bot send its results
 
@@ -45,4 +47,4 @@ Create a key in the test copy with `create-api-key` (choose 2), then set these b
 ## What is real and what is a draft
 
 - From the vendors' samples: the DNC token request and check, its three answers, and the bot's request and success answer.
-- Draft until the vendors send samples: the bot result sent to us, all error answers, and everything about email.
+- Draft until the vendors send samples: the bot result sent to us, all error answers, and the email results.

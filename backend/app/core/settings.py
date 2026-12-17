@@ -47,7 +47,7 @@ class Settings(DatabaseSettings):
     email_api_hosts: str = ""
     # Vendor keys used as {{secret:NAME}}, written as NAME=value;OTHER_NAME=value
     email_api_secrets: SecretStr = SecretStr("")
-    email_api_timeout_seconds: float = 15
+    email_api_timeout_seconds: float = Field(15, gt=0, le=60)
 
     # DNC check (Etisalat DNCR). Without id and secret, cases wait.
     dnc_token_url: str = ""
@@ -107,7 +107,8 @@ class Settings(DatabaseSettings):
 
     @property
     def approved_email_hosts(self) -> list[str]:
-        return [host.lower().rstrip("/") for host in _parts(self.email_api_hosts, ",")]
+        hosts = _parts(self.email_api_hosts, ",")
+        return [host.lower().rstrip("/").removesuffix(":443") for host in hosts]
 
     @property
     def vendor_secrets(self) -> dict[str, str]:

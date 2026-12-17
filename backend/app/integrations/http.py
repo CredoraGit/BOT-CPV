@@ -1,6 +1,7 @@
 """Sends one request to another company's server and remembers what happened, for the log."""
 
 import json
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -11,6 +12,8 @@ from app.core import clock
 from app.models import Api
 
 MAX_ANSWER = 64 * 1024
+# It writes complete addresses to the log, and these can hold a key.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @dataclass
@@ -37,14 +40,23 @@ class Exchange:
 
 
 def send(
-    exchange: Exchange, timeout: float, *, hide: tuple[str, ...] = (), **request: Any
+    exchange: Exchange,
+    timeout: float,
+    *,
+    hide: tuple[str, ...] = (),
+    method: str = "POST",
+    to: str = "",
+    **request: Any,
 ) -> Exchange:
-    """Never raises for network problems. `hide` lists keys that must not end up in the log."""
+    """Never raises for network problems. `hide` lists keys that must not end up in the log.
+
+    `to` is the real address when `exchange.url` leaves out a part that must not be logged.
+    """
     try:
         # Redirects are not followed, and the certificate is always checked.
         with (
             httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client,
-            client.stream("POST", exchange.url, **request) as answer,
+            client.stream(method, to or exchange.url, **request) as answer,
         ):
             exchange.status = answer.status_code
             body = b""

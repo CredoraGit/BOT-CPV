@@ -56,6 +56,7 @@ class Api(StrEnum):
     DNC_CHECK = "DNC_CHECK"
     BOT_CALL = "BOT_CALL"
     BOT_RESULT = "BOT_RESULT"
+    EMAIL_CPV = "EMAIL_CPV"
 
 
 class ApiCall(Base):

@@ -6,14 +6,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import time
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.core import clock
 from app.core.errors import Refused
 from app.core.settings import get_settings
+from app.integrations.email_cpv import send_request
 from app.models import Api, ApiCall, CpvMaster, CpvMasterField, EmailApi, FieldType, Process, User
 from app.services import email_request
 from app.services.audit import AuditAction, Change, record
@@ -248,30 +247,6 @@ def _sample_values(masters: Sequence[CpvMaster], admin: User) -> dict[str, str]:
     return values | {"case_id": "TEST", "attempt_id": str(uuid.uuid4())}
 
 
-def _send(request: email_request.Request) -> tuple[int, str]:
-    timeout = get_settings().email_api_timeout_seconds
-    # Redirects are not followed: they could lead to a server that is not approved.
-    with (
-        httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client,
-        client.stream(
-            request.method, request.url, headers=request.headers, content=request.content
-        ) as response,
-    ):
-        answer = b""
-        for part in response.iter_bytes():
-            answer += part
-            if len(answer) > 2000:
-                break
-        return response.status_code, answer[:2000].decode(errors="replace")
-
-
-def _without_keys(answer: str) -> str:
-    for secret in get_settings().vendor_secrets.values():
-        answer = answer.replace(secret, "••••••")
-    # PostgreSQL text cannot hold this character.
-    return answer.replace("\0", "")
-
-
 def try_email_api(db: Session, admin: User, process_id: int, ip: str | None) -> tuple[bool, str]:
     """Really sends the request, with sample values and the Admin's own email address."""
     process = db.scalar(
@@ -290,31 +265,27 @@ def try_email_api(db: Session, admin: User, process_id: int, ip: str | None) -> 
     # Do not keep a database transaction open while waiting for another server.
     db.commit()
 
-    started = clock.now()
-    ok, status, answer = False, None, ""
-    try:
-        status, answer = _send(request)
-        ok = 200 <= status < 300
-        answer = _without_keys(answer)
-        short = re.sub(r"\s+", " ", answer).strip()[:300]
-        message = f"The server answered with status {status}. {short}".strip()
-    except httpx.TimeoutException:
+    # As typed by the Admin, so with placeholders instead of keys and customer data.
+    exchange = send_request(Api.EMAIL_TEST, request, template.address, {"request": raw})
+    ok = exchange.status is not None and 200 <= exchange.status < 300
+    if exchange.status is not None:
+        short = re.sub(r"\s+", " ", exchange.response).strip()[:300]
+        message = f"The server answered with status {exchange.status}. {short}".strip()
+    elif "Timeout" in exchange.problem and exchange.reached:
         seconds = get_settings().email_api_timeout_seconds
         message = f"The server did not answer within {seconds:g} seconds."
-    except httpx.HTTPError:
+    else:
         message = "The server could not be reached."
-    duration = int((clock.now() - started).total_seconds() * 1000)
     db.add(
         ApiCall(
-            occurred_at=started,
-            api=Api.EMAIL_TEST,
+            occurred_at=exchange.started,
+            api=exchange.api,
             process_id=process_id,
-            endpoint=template.address[:2000],
-            http_status=status,
-            duration_ms=duration,
-            # As typed by the Admin, so with placeholders instead of keys and customer data.
+            endpoint=exchange.url,
+            http_status=exchange.status,
+            duration_ms=exchange.duration_ms,
             request=raw,
-            response=answer if status else message,
+            response=exchange.response if exchange.status else message,
         )
     )
 
@@ -326,7 +297,7 @@ def try_email_api(db: Session, admin: User, process_id: int, ip: str | None) -> 
     )
     # Someone may have changed the request while it was being tested.
     if api is not None and api.raw_request == raw:
-        api.last_test_at, api.last_test_ok = started, ok
+        api.last_test_at, api.last_test_ok = exchange.started, ok
     record(
         db,
         actor_of(admin),
@@ -336,9 +307,9 @@ def try_email_api(db: Session, admin: User, process_id: int, ip: str | None) -> 
         process_id=process_id,
         details={
             "endpoint": template.address,
-            "duration_ms": duration,
+            "duration_ms": exchange.duration_ms,
         }
-        | ({"http_status": status} if status else {}),
+        | ({"http_status": exchange.status} if exchange.status else {}),
         ip=ip,
     )
     db.commit()

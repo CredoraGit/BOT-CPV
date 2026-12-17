@@ -57,6 +57,7 @@ const base = {
         cases_to_review: 6,
         last_case_at: new Date().toISOString(),
         no_calls_because: 'Bot file name is missing',
+        no_emails_because: 'The process has no Email CPV API',
         bot_campaign_id: 42,
         bot_file_name: null,
         bot_card_name_field: 'Customer Name',
@@ -167,7 +168,7 @@ describe('CPV Masters', () => {
     fakeServer(base);
     const page = open('/cpv-masters');
     const row = (await screen.findByRole('rowheader', { name: /ENBD Cards/ })).closest('tr')!;
-    expect(row.textContent).toBe('ENBD CardsLast case just nowNo calls: Bot file name is missingENBD211866 pendingEdit');
+    expect(row.textContent).toBe('ENBD CardsLast case just nowNo calls: Bot file name is missingNo emails: The process has no Email CPV APIENBD211866 pendingEdit');
     page.unmount();
 
     const calls = fakeServer({ 'GET /auth/state': USER });
