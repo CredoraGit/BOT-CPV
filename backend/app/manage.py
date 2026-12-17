@@ -55,11 +55,15 @@ def recover(db: Session) -> None:
 
 def create_api_key(db: Session) -> None:
     name = input("Name (e.g. Power Automate): ").strip()
-    processes = _ask_list("Processes it may send cases for, separated by commas (empty = all): ")
+    purpose = input("What for? 1 = sending cases, 2 = sending call results: ").strip()
+    if purpose not in ("1", "2"):
+        raise Refused("Type 1 or 2.")
+    scope = Scope.CASES if purpose == "1" else Scope.BOT_RESULT
+    processes = _ask_list("Processes it may be used for, separated by commas (empty = all): ")
     ips = _ask_list("IP addresses it may call from, separated by commas (empty = any): ")
-    key = create_client(db, SERVER_COMMAND, name, Scope.CASES, processes, ips)
+    key = create_client(db, SERVER_COMMAND, name, scope, processes, ips)
     print(f"\nAPI key (shown once): {key}")
-    print("Use it in Power Automate as the header X-API-Key. Keep it secret.")
+    print("It is sent as the header X-API-Key. Keep it secret.")
 
 
 def list_api_keys(db: Session) -> None:
@@ -67,7 +71,7 @@ def list_api_keys(db: Session) -> None:
         used = client.last_used_at
         last = f"last used {used.astimezone(GST):%d %b %Y %H:%M}" if used else "never used"
         state = "active" if client.is_active else "disabled"
-        print(f"{client.name} | {client.key_prefix}... | {state} | {last}")
+        print(f"{client.name} | {client.scope} | {client.key_prefix}... | {state} | {last}")
 
 
 def disable_api_key(db: Session) -> None:

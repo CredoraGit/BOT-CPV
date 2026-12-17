@@ -19,9 +19,10 @@ from app.models.base import Base
 
 
 class Scope(StrEnum):
-    """What a key may be used for. The callback scopes arrive with the callbacks."""
+    """What a key may be used for."""
 
     CASES = "CASES"
+    BOT_RESULT = "BOT_RESULT"
 
 
 class ApiClient(Base):
@@ -29,7 +30,7 @@ class ApiClient(Base):
 
     __tablename__ = "api_clients"
     __table_args__ = (
-        CheckConstraint("scope IN ('CASES')", name="scope"),
+        CheckConstraint("scope IN ('CASES', 'BOT_RESULT')", name="scope"),
         # A disabled client's name can be used again, e.g. when its key is replaced.
         Index("uq_api_clients_active_name", "name", unique=True, postgresql_where="is_active"),
     )
@@ -54,6 +55,7 @@ class Api(StrEnum):
     DNC_TOKEN = "DNC_TOKEN"  # noqa: S105
     DNC_CHECK = "DNC_CHECK"
     BOT_CALL = "BOT_CALL"
+    BOT_RESULT = "BOT_RESULT"
 
 
 class ApiCall(Base):

@@ -1,7 +1,16 @@
 from app.models.api_calls import Api, ApiCall, ApiClient, Scope
 from app.models.audit import AuditEntry
 from app.models.base import Base
-from app.models.calls import OPEN_STATES, AttemptState, BotCallAttempt, DncCheck, DncResult
+from app.models.calls import (
+    OPEN_STATES,
+    AttemptState,
+    BotCallAttempt,
+    CallOutcome,
+    Disposition,
+    DncCheck,
+    DncResult,
+    Transcript,
+)
 from app.models.cases import Case, CaseEvent, CaseStatus, ReviewReason
 from app.models.config import CpvMaster, CpvMasterField, EmailApi, FieldType, Process
 from app.models.system import ServiceHeartbeat
@@ -16,11 +25,13 @@ __all__ = [
     "AuditEntry",
     "Base",
     "BotCallAttempt",
+    "CallOutcome",
     "Case",
     "CaseEvent",
     "CaseStatus",
     "CpvMaster",
     "CpvMasterField",
+    "Disposition",
     "DncCheck",
     "DncResult",
     "EmailApi",
@@ -30,6 +41,7 @@ __all__ = [
     "Role",
     "Scope",
     "ServiceHeartbeat",
+    "Transcript",
     "User",
     "UserProcessAccess",
     "UserSession",

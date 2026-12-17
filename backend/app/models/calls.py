@@ -15,6 +15,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.encryption import EncryptedText
 from app.models.base import Base
 
 
@@ -50,8 +51,22 @@ class AttemptState(StrEnum):
     UNCERTAIN = "UNCERTAIN"
     # Certainly no call. Does not count towards the limit.
     NOT_PLACED = "NOT_PLACED"
-    # Accepted, but the result never came.
+    # Accepted, but the result did not come in time.
     NO_RESULT = "NO_RESULT"
+    # The result arrived in time and was used.
+    DONE = "DONE"
+
+
+class CallOutcome(StrEnum):
+    CONNECTED = "CONNECTED"
+    NO_ANSWER = "NO_ANSWER"
+    BUSY = "BUSY"
+
+
+class Disposition(StrEnum):
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+    NOT_SUCCESSFUL = "NOT_SUCCESSFUL"
 
 
 OPEN_STATES = (AttemptState.REQUESTING, AttemptState.WAITING)
@@ -81,3 +96,22 @@ class BotCallAttempt(Base):
     # "id" in the calling system's answer. It belongs to the number, not to this one call.
     vendor_record_id: Mapped[str | None] = mapped_column(String(100))
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    # Filled in when a result arrives, also when it is too late to be used.
+    result_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Empty when the calling system sent a word we do not know.
+    call_outcome: Mapped[str | None] = mapped_column(String(20))
+    disposition: Mapped[str | None] = mapped_column(String(20))
+    failure_reason: Mapped[str | None] = mapped_column(EncryptedText)
+    duration_seconds: Mapped[int | None]
+
+
+class Transcript(Base):
+    """Kept apart from the attempts, because it is large and rarely needed."""
+
+    __tablename__ = "transcripts"
+
+    bot_call_attempt_id: Mapped[int] = mapped_column(
+        ForeignKey("bot_call_attempts.id", ondelete="CASCADE"), primary_key=True
+    )
+    content: Mapped[str] = mapped_column(EncryptedText)

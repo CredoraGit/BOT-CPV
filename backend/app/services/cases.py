@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.contact import normalise_email, normalise_mobile
+from app.core.errors import RequestRefused
 from app.core.masking import mask
 from app.models import (
     ApiClient,
@@ -31,14 +32,6 @@ ROUTING = ("process", "cpv_master", "submission_id")
 MAX_VALUE = 4000
 
 
-class CaseRefused(Exception):
-    """Nothing was saved. The message is for the person who builds the flow."""
-
-    def __init__(self, status: int, message: str) -> None:
-        super().__init__(message)
-        self.status = status
-
-
 @dataclass
 class Received:
     case: Case
@@ -53,16 +46,16 @@ def parse_body(body: bytes) -> dict[str, str]:
     def unique_names(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         names = [name for name, _ in pairs]
         if len(set(names)) != len(names):
-            raise CaseRefused(422, "The same name appears twice in the JSON.")
+            raise RequestRefused(422, "The same name appears twice in the JSON.")
         return dict(pairs)
 
     try:
         # Numbers stay text, so 0501234567 or 1.50 is never changed by rounding.
         data = json.loads(body, parse_int=str, parse_float=str, object_pairs_hook=unique_names)
     except (ValueError, RecursionError):
-        raise CaseRefused(400, "The body is not valid JSON.") from None
+        raise RequestRefused(400, "The body is not valid JSON.") from None
     if not isinstance(data, dict):
-        raise CaseRefused(422, "The body must be one JSON object: { ... }.")
+        raise RequestRefused(422, "The body must be one JSON object: { ... }.")
     return {_clean(name): _as_text(_clean(name), value) for name, value in data.items()}
 
 
@@ -78,10 +71,10 @@ def _as_text(name: str, value: Any) -> str:
     if isinstance(value, bool):
         return "Yes" if value else "No"
     if not isinstance(value, str):
-        raise CaseRefused(422, f'"{name[:100]}" must be a text, not a list or object.')
+        raise RequestRefused(422, f'"{name[:100]}" must be a text, not a list or object.')
     value = _clean(value)
     if len(value) > MAX_VALUE:
-        raise CaseRefused(422, f'"{name[:100]}" is longer than {MAX_VALUE} characters.')
+        raise RequestRefused(422, f'"{name[:100]}" is longer than {MAX_VALUE} characters.')
     return value
 
 
@@ -97,9 +90,9 @@ def masked_for_log(data: dict[str, str]) -> str:
 def _find_master(db: Session, client: ApiClient, data: dict[str, str]) -> CpvMaster:
     for name in ROUTING:
         if not data.get(name):
-            raise CaseRefused(422, f'"{name}" is missing.')
+            raise RequestRefused(422, f'"{name}" is missing.')
     if len(data["submission_id"]) > 100:
-        raise CaseRefused(422, '"submission_id" is longer than 100 characters.')
+        raise RequestRefused(422, '"submission_id" is longer than 100 characters.')
     # Locked against changes of the CPV Master's fields while this case is being saved.
     # Other cases do not have to wait.
     process = db.scalar(
@@ -108,9 +101,9 @@ def _find_master(db: Session, client: ApiClient, data: dict[str, str]) -> CpvMas
         .with_for_update(read=True)
     )
     if process is None:
-        raise CaseRefused(422, f'There is no process named "{data["process"][:100]}".')
+        raise RequestRefused(422, f'There is no process named "{data["process"][:100]}".')
     if client.allowed_process_ids and process.id not in client.allowed_process_ids:
-        raise CaseRefused(403, "This key may not send cases for this process.")
+        raise RequestRefused(403, "This key may not send cases for this process.")
     master = db.scalar(
         select(CpvMaster).where(
             CpvMaster.process_id == process.id,
@@ -119,7 +112,7 @@ def _find_master(db: Session, client: ApiClient, data: dict[str, str]) -> CpvMas
         )
     )
     if master is None:
-        raise CaseRefused(
+        raise RequestRefused(
             422, f'{process.name} has no CPV Master named "{data["cpv_master"][:100]}".'
         )
     return master
@@ -141,7 +134,7 @@ def receive(db: Session, client: ApiClient, data: dict[str, str], ip: str | None
     fields = {f.name: f for f in master.fields}
     unknown = [name for name in data if name not in fields and name not in ROUTING]
     if unknown:
-        raise CaseRefused(
+        raise RequestRefused(
             422,
             f'The CPV Master "{master.name}" has no field named "{unknown[0][:100]}". '
             "Names must be exactly the same.",

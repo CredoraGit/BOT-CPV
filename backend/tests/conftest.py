@@ -28,6 +28,7 @@ from app.models import (
     UserSession,
 )
 from app.services import config, email_request
+from tests.world import configure, vendor_address, world  # noqa: E402, F401
 
 TABLES = (
     ApiCall,

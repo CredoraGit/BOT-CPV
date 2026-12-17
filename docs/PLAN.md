@@ -197,7 +197,7 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 | Result already received | 409 | None; logged |
 | Wrong or missing key/signature | 401 | None; logged |
 | Invalid format | 422 | None; logged |
-| Unrecognised disposition | 200 | Saved; case goes to `TECH_ERROR` |
+| Unrecognised disposition or outcome, or a contradiction such as busy and verified | 200 | Saved; case goes to `TECH_ERROR` |
 | Late, case still waiting on that attempt's timeout | 200 | Result is used |
 | Late, case has already moved on | 200 | Saved to the history only |
 
@@ -242,7 +242,7 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 - **Process screen:** bot process ID. **CPV Master screen:** bot campaign ID, bot file name (sent exactly as typed), and which fields fill `card_name`, `sales_agent_name` and `agent_code`. If an ID or the file name is empty, no calls are placed and the screen says why.
 - `customer_number` (9 digits) and `customer_name` come from the Mobile and Customer name fields. `agency_name`, `dialed` and `retain_previous_agnt_mapping` are the same on every call.
 - The call has started when the answer has `success: true` and our number is under "Inserted Record" or "Update Record"; we save its `id`. A clear success without our number, an error, or no answer means `TECH_ERROR`, never an automatic repeat.
-- The calling system cannot return our attempt ID. Results are therefore matched by its `id` and the phone number, and there is only **one open call per phone number**. A second case for the same number waits.
+- The calling system cannot return our attempt ID. Results are therefore matched by its `id`, the phone number and the time of the call (see `docs/BOT_RESULT_API.md`, to be confirmed by the vendor), and there is only **one open call per phone number**. A second case for the same number waits.
 - Confirmed by you: it dials immediately and does not redial by itself.
 
 ---
@@ -370,7 +370,7 @@ Permissions are checked on the server for every request. A User opening another 
 | Method | Path | Used by |
 |---|---|---|
 | POST | `/api/v1/cases` | Power Automate, header `X-API-Key`. Returns the case number |
-| POST | `/api/v1/callbacks/bot` | Bot vendor: its record `id` and customer number, **call outcome**, disposition, failure reason, transcript, duration |
+| POST | `/api/v1/callbacks/bot` | Bot vendor: its record `id`, customer number, **time of the call**, **call outcome**, disposition, failure reason, transcript, duration |
 | POST | `/api/v1/callbacks/email-cpv` | Email vendor: attempt ID, result (or "delivered"), reason |
 | GET | `/health` | Monitoring |
 

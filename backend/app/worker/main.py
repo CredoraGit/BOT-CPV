@@ -25,17 +25,17 @@ ALIVE_FILE = Path(tempfile.gettempdir()) / "worker-alive"
 def work_once() -> bool:
     """Does one action. False if nothing was due."""
     with get_session_factory()() as db:
-        case_id = engine.claim(db)
-        if case_id is None:
+        claimed = engine.claim(db)
+        if claimed is None:
             return False
         try:
-            engine.run(db, case_id)
+            engine.run(db, claimed)
         except Exception as error:
             # The case becomes due again later. Error texts may hold customer data.
             place = traceback.extract_tb(error.__traceback__)[-1]
             log.error(
                 "Case %s failed: %s in %s line %s",
-                case_id,
+                claimed.case_id,
                 type(error).__name__,
                 place.name,
                 place.lineno,

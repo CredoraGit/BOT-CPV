@@ -5,13 +5,20 @@ from app.models import Case, CaseEvent, CaseStatus, ReviewReason
 from app.services.audit import Actor
 
 S = CaseStatus
-# Every other move is refused. Steps 8 to 11 add call results, retries, emails and people.
+# Every other move is refused. Steps 9 to 11 add emails and people.
 ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
     None: {S.RECEIVED},
     S.RECEIVED: {S.MANUAL_REVIEW, S.DNC_CHECK, S.BOT_CALL_QUEUED},
     S.DNC_CHECK: {S.BOT_CALL_QUEUED, S.EMAIL_CPV_QUEUED, S.TECH_ERROR},
     S.BOT_CALL_QUEUED: {S.BOT_CALL_IN_PROGRESS, S.EMAIL_CPV_QUEUED, S.TECH_ERROR},
-    S.BOT_CALL_IN_PROGRESS: {S.TECH_ERROR},
+    S.BOT_CALL_IN_PROGRESS: {
+        S.CPV_SUCCESS,
+        S.CPV_CALL_FAILED,
+        S.MANUAL_REVIEW,
+        S.EMAIL_CPV_QUEUED,
+        S.TECH_ERROR,
+    },
+    S.CPV_CALL_FAILED: {S.BOT_CALL_QUEUED},
 }
 
 

@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.app import auth, cpv_masters, processes, users
 from app.api.app.deps import require_app_header
-from app.api.public import cases, health
+from app.api.public import callbacks, cases, health
 from app.core.errors import Refused
 from app.core.settings import get_settings
 
@@ -34,6 +34,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(cases.router)
+    app.include_router(callbacks.router)
     for module in (auth, users, processes, cpv_masters):
         app.include_router(
             module.router, prefix="/api/app", dependencies=[Depends(require_app_header)]

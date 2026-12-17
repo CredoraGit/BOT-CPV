@@ -11,6 +11,7 @@ import threading
 import time
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Annotated, Any
 from urllib.parse import parse_qs
 
@@ -269,6 +270,7 @@ def _plan_bot_result(scenario: Bot, number: str, record_id: str, call_no: int) -
     result = {
         "id": record_id,
         "customer_number": f"0{number}",
+        "called_at": datetime.now(UTC).isoformat(),
         "call_outcome": outcome,
         "disposition": disposition,
         "failure_reason": reason,

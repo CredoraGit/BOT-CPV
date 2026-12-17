@@ -40,6 +40,7 @@ class ReviewReason(StrEnum):
     """Why a person has to look at the case. Later steps add theirs here."""
 
     INVALID_DATA = "INVALID_DATA"
+    CPV_FAILED = "CPV_FAILED"
 
 
 def _one_of(column: str, values: type[StrEnum]) -> str:

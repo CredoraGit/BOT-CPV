@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 7 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, placing bot calls). Not ready to put online yet.
+**Progress:** step 8 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries). Not ready to put online yet.
 
 ## Start it
 
@@ -44,7 +44,7 @@ Stop it with `docker compose stop`. Your data is kept.
 
 ## Connect Power Automate
 
-1. Create a key: `docker compose exec api python -m app.manage create-api-key`. It is shown once.
+1. Create a key: `docker compose exec api python -m app.manage create-api-key` and choose 1, sending cases. It is shown once.
 2. In the flow, add an HTTP action: method `POST`, address `https://<our server>/api/v1/cases`, header `X-API-Key` with the key. Turn on *Secure Inputs* in the action's settings, so the key does not show in the run history.
 3. Body: copy the JSON from the CPV Master screen and replace each `…` with the form answer. Process, CPV Master and field names must be exactly the same as on screen.
 
@@ -58,9 +58,22 @@ Stop it with `docker compose stop`. Your data is kept.
 
 Other commands: `list-api-keys` and `disable-api-key`. To replace a key, create a new one, change the flow, then disable the old one.
 
+## Connect the calling system's results
+
+1. Create a key with the `create-api-key` command and choose 2, sending call results.
+2. Send the vendor the key and [docs/BOT_RESULT_API.md](docs/BOT_RESULT_API.md). The format is a draft until the vendor agrees. If it has to change, only `backend/app/integrations/bot_result.py` should need it.
+
+| Result | What happens |
+|---|---|
+| Verified | Success, final |
+| Answered, but verification failed | Manual review |
+| No answer, busy or not successful | Called again after the retry gap, inside calling hours. After the last retry: Email CPV |
+| Unknown word or a contradiction | Tech error |
+| Nothing within 60 minutes | Tech error. A later result is kept in the history only |
+
 ## Switch on the DNC check and bot calls
 
-**Do not do this before step 8 is built and tested: the platform cannot receive call results yet, so every call would become a tech error.**
+**Do not do this yet: the vendor has not confirmed the format of its results, and the Email CPV step is not built. Real calls start in step 16.**
 
 Until `DNC_CLIENT_ID`, `DNC_CLIENT_SECRET` and `BOT_API_KEY` are filled in in `.env`, cases wait and nobody is called. After a change run `docker compose up -d`.
 

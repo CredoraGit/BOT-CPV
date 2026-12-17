@@ -6,9 +6,10 @@ database transaction is open; afterwards the case is read again before anything 
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import NamedTuple
 
-from sqlalchemy import func, select, update
+from sqlalchemy import Select, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -29,7 +30,7 @@ from app.models import (
     Process,
 )
 from app.services.api_log import log_exchanges
-from app.services.audit import SYSTEM
+from app.services.audit import SYSTEM, Actor
 from app.workflow.calling_hours import next_opening
 from app.workflow.status import move
 
@@ -43,7 +44,12 @@ BUSY_WAIT = timedelta(seconds=15)
 WAITING_FOR_SETTINGS = (CaseStatus.DNC_CHECK, CaseStatus.BOT_CALL_QUEUED)
 
 
-def claim(db: Session) -> int | None:
+class Claim(NamedTuple):
+    case_id: int
+    until: datetime
+
+
+def claim(db: Session) -> Claim | None:
     """Reserves the case that has been due longest. None if nothing is due."""
     now = clock.now()
     case = db.scalar(
@@ -56,21 +62,24 @@ def claim(db: Session) -> int | None:
     if case is None:
         db.rollback()
         return None
-    case.next_action_at = now + CLAIM_TIME
+    claimed = Claim(case.id, now + CLAIM_TIME)
+    case.next_action_at = claimed.until
     db.commit()
-    return case.id
+    return claimed
 
 
-def run(db: Session, case_id: int) -> None:
+def run(db: Session, claimed: Claim) -> None:
     """Does the next action of a claimed case."""
-    case = _locked(db, case_id)
-    if case is None:
+    case = lock_case(db, claimed.case_id)
+    if case is None or case.next_action_at != claimed.until:
+        # Something happened since, such as a call result. The case has a new time, or none.
         return
     actions = {
         CaseStatus.RECEIVED: _start,
         CaseStatus.DNC_CHECK: _check_dnc,
         CaseStatus.BOT_CALL_QUEUED: _call,
         CaseStatus.BOT_CALL_IN_PROGRESS: _no_result,
+        CaseStatus.CPV_CALL_FAILED: _retry,
     }
     action = actions.get(CaseStatus(case.status))
     if action is None:
@@ -94,7 +103,7 @@ def wake(db: Session, process_id: int | None = None) -> None:
 _NO_SYNC = {"synchronize_session": False}
 
 
-def _locked(db: Session, case_id: int) -> Case | None:
+def lock_case(db: Session, case_id: int) -> Case | None:
     return db.scalar(
         select(Case)
         .where(Case.id == case_id)
@@ -108,8 +117,8 @@ def _queue(case: Case, to: CaseStatus) -> None:
     case.next_action_at = clock.now()
 
 
-def _tech_error(case: Case, reason: str) -> None:
-    move(case, CaseStatus.TECH_ERROR, SYSTEM, reason=reason)
+def tech_error(case: Case, reason: str, actor: Actor = SYSTEM) -> None:
+    move(case, CaseStatus.TECH_ERROR, actor, reason=reason)
     case.next_action_at = None
 
 
@@ -163,7 +172,7 @@ def _ask_dnc(db: Session, case: Case) -> DncResult | None:
     asked_at = clock.now()
     answer = dnc.check(mobile)
 
-    _locked(db, case.id)
+    lock_case(db, case.id)
     log_exchanges(db, case, answer.exchanges, [mobile])
     if answer.result is not None:
         db.add(
@@ -185,7 +194,7 @@ def _ask_dnc(db: Session, case: Case) -> DncResult | None:
         case.next_action_at = clock.now() + DNC_RETRIES[case.tries]
         case.tries += 1
     else:
-        _tech_error(case, answer.problem)
+        tech_error(case, answer.problem)
     return None
 
 
@@ -227,15 +236,7 @@ def _call(db: Session, case: Case) -> None:
         case.next_action_at = opening
         return
 
-    attempts = list(
-        db.scalars(
-            select(BotCallAttempt).where(
-                BotCallAttempt.case_id == case.id, BotCallAttempt.round_no == case.round_no
-            )
-        )
-    )
-    counted = [a for a in attempts if a.state != AttemptState.NOT_PLACED]
-    if len(counted) >= 1 + process.retry_count:
+    if calls_made(db, case) >= 1 + process.retry_count:
         _queue(case, CaseStatus.EMAIL_CPV_QUEUED)
         return
     if _number_is_busy(db, case):
@@ -261,7 +262,26 @@ def _call(db: Session, case: Case) -> None:
         _use_dnc(case, result)
         if case.status != CaseStatus.BOT_CALL_QUEUED:
             return
-    _place_call(db, case, process, master, attempt_no=len(attempts) + 1)
+    _place_call(db, case, process, master)
+
+
+def _attempts(case: Case) -> Select:
+    """Of the current round."""
+    return (
+        select(func.count())
+        .select_from(BotCallAttempt)
+        .where(BotCallAttempt.case_id == case.id, BotCallAttempt.round_no == case.round_no)
+    )
+
+
+def calls_made(db: Session, case: Case) -> int:
+    """Calls that count towards the limit: all except those that certainly did not happen."""
+    return db.scalar(_attempts(case).where(BotCallAttempt.state != AttemptState.NOT_PLACED))
+
+
+def _retry(db: Session, case: Case) -> None:
+    """The retry gap is over. Hours, limit and DNC are checked again before the call."""
+    _queue(case, CaseStatus.BOT_CALL_QUEUED)
 
 
 def _number_is_busy(db: Session, case: Case) -> bool:
@@ -275,6 +295,7 @@ def _number_is_busy(db: Session, case: Case) -> bool:
                 BotCallAttempt.state.in_(OPEN_STATES)
                 | (
                     (BotCallAttempt.state == AttemptState.UNCERTAIN)
+                    & BotCallAttempt.result_at.is_(None)
                     & (BotCallAttempt.requested_at > recently)
                 ),
             )
@@ -299,9 +320,7 @@ def _wait_for_free_slot(db: Session, case: Case) -> None:
     )
 
 
-def _place_call(
-    db: Session, case: Case, process: Process, master: CpvMaster, attempt_no: int
-) -> None:
+def _place_call(db: Session, case: Case, process: Process, master: CpvMaster) -> None:
     def value(field_name: str | None) -> str:
         return case.field_values.get(field_name, "") if field_name else ""
 
@@ -316,6 +335,7 @@ def _place_call(
         campaign_id=master.bot_campaign_id,
         file_name=master.bot_file_name,
     )
+    attempt_no = db.scalar(_attempts(case)) + 1
     attempt = BotCallAttempt(
         case_id=case.id,
         process_id=process.id,
@@ -339,11 +359,12 @@ def _place_call(
 
     answer = bot.start_call(request)
 
-    _locked(db, case.id)
+    lock_case(db, case.id)
     customer = [request.customer_name, request.card_name, request.sales_agent_name]
     log_exchanges(db, case, [answer.exchange], [case.mobile, *customer, request.agent_code])
     db.refresh(attempt, with_for_update=True)
     if attempt.state != AttemptState.REQUESTING:
+        # The result was faster than the answer to our request.
         return
     attempt.state = answer.state
     attempt.vendor_record_id = answer.record_id
@@ -352,7 +373,7 @@ def _place_call(
             minutes=get_settings().bot_result_minutes
         )
     else:
-        _tech_error(case, answer.problem)
+        tech_error(case, answer.problem)
 
 
 def _no_result(db: Session, case: Case) -> None:
@@ -365,7 +386,7 @@ def _no_result(db: Session, case: Case) -> None:
     if attempt is None or attempt.state == AttemptState.REQUESTING:
         if attempt is not None:
             attempt.state = AttemptState.UNCERTAIN
-        _tech_error(case, "BOT_UNCERTAIN")
+        tech_error(case, "BOT_UNCERTAIN")
     else:
         attempt.state = AttemptState.NO_RESULT
-        _tech_error(case, "BOT_NO_RESULT")
+        tech_error(case, "BOT_NO_RESULT")

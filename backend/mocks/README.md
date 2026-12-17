@@ -35,6 +35,13 @@ Start them next to a **test copy** of the platform, never the real one:
 
 `failed`, `bounced`, `noresponse`, `noresult`, `twice`, `late`, `error`, `timeout`, for example `bounced@example.com`. Every other address is verified.
 
+## Let the practice bot send its results
+
+Create a key in the test copy with `create-api-key` (choose 2), then set these before starting:
+
+- `MOCK_BOT_RESULT_URL=http://api:8000/api/v1/callbacks/bot`
+- `MOCK_BOT_RESULT_KEY=` the key
+
 ## What is real and what is a draft
 
 - From the vendors' samples: the DNC token request and check, its three answers, and the bot's request and success answer.

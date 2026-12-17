@@ -7,7 +7,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app import manage
-from app.api.public import cases as endpoint
+from app.api.public import inbound
 from app.core.contact import normalise_email, normalise_mobile
 from app.models import (
     ApiCall,
@@ -20,6 +20,7 @@ from app.models import (
     Role,
     Scope,
 )
+from app.services import cases
 from app.services.api_clients import ApiClientError, create_client, disable_client
 from app.services.audit import SERVER_COMMAND, SYSTEM
 from app.workflow.status import move
@@ -62,8 +63,8 @@ def body(**changes):
 @pytest.fixture
 def send(client, db):
     """Sends a request like Power Automate does: with the key, without the screens' header."""
-    endpoint.requests.reset()
-    endpoint.wrong_keys.reset()
+    inbound.requests.reset()
+    inbound.wrong_keys.reset()
     process = add_process(db)
     add_master(db, process)
     key = create_client(db, SERVER_COMMAND, "Power Automate", Scope.CASES)
@@ -179,7 +180,7 @@ def test_broken_and_oversized_requests(send):
     assert send(raw="{oops").status_code == 400
     assert send(raw="[" * 100_000).status_code == 400
     assert send(raw='{"a": 1, "a": 2}').status_code == 422
-    assert send(raw="x" * (endpoint.MAX_BODY + 1)).status_code == 413
+    assert send(raw="x" * (inbound.MAX_BODY + 1)).status_code == 413
 
 
 def test_strange_characters_cannot_break_saving(send, db):
@@ -215,8 +216,8 @@ def test_key_can_be_limited_to_processes_and_addresses(send, db):
 
 
 def test_too_many_requests_are_refused(send, monkeypatch, db):
-    monkeypatch.setattr(endpoint.requests, "limit", 1)
-    monkeypatch.setattr(endpoint.wrong_keys, "limit", 1)
+    monkeypatch.setattr(inbound.requests, "limit", 1)
+    monkeypatch.setattr(inbound.wrong_keys, "limit", 1)
     assert send().status_code == 201
     assert (send().status_code, send().headers["Retry-After"]) == (429, "60")
     assert [send(key="x").status_code for _ in range(3)] == [401, 429, 429]
@@ -250,7 +251,7 @@ def test_unexpected_error_saves_nothing_and_hides_details(send, db, monkeypatch,
     def broken(*_):
         raise RuntimeError("Omar Example")
 
-    monkeypatch.setattr(endpoint.cases, "receive", broken)
+    monkeypatch.setattr(cases, "receive", broken)
     reply = send()
     assert reply.status_code == 500
     assert "Omar" not in reply.text + caplog.text
@@ -317,19 +318,19 @@ def test_key_commands(db, monkeypatch, capsys):
         code = manage.main([command])
         return code, capsys.readouterr().out
 
-    code, shown = run("create-api-key", "Flow", "ENBD", "20.1.2.3")
+    code, shown = run("create-api-key", "Flow", "1", "ENBD", "20.1.2.3")
     key = next(word for word in shown.split() if word.startswith("cpv_"))
     assert code == 0
     stored = db.scalar(select(ApiClient))
     assert key not in stored.key_hash
     assert stored.allowed_ips == ["20.1.2.3/32"]
-    assert run("create-api-key", "Flow", "", "")[0] == 1
-    assert run("create-api-key", "Flow 2", "XYZ", "")[0] == 1
-    assert run("create-api-key", "Flow 2", "", "nonsense")[0] == 1
-    assert "Flow | " + key[:12] in run("list-api-keys")[1]
+    assert run("create-api-key", "Flow", "1", "", "")[0] == 1
+    assert run("create-api-key", "Flow 2", "1", "XYZ", "")[0] == 1
+    assert run("create-api-key", "Flow 2", "1", "", "nonsense")[0] == 1
+    assert "Flow | CASES | " + key[:12] in run("list-api-keys")[1]
     assert run("disable-api-key", "Flow")[0] == 0
     assert run("disable-api-key", "Flow")[0] == 1
-    assert run("create-api-key", "Flow", "", "")[0] == 0
+    assert run("create-api-key", "Flow", "1", "", "")[0] == 0
     entries = db.scalars(select(AuditEntry).where(AuditEntry.entity_type == "api_client"))
     assert all(key not in str(entry.new_value) for entry in entries)
 
