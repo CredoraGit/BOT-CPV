@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 5 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API). Not ready to put online yet.
+**Progress:** step 6 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services). Not ready to put online yet.
 
 ## Start it
 
@@ -18,6 +18,7 @@ Stop it with `docker compose stop`. Your data is kept.
 ## Test it
 
 - Backend: `docker compose -f docker-compose.test.yml up --build --exit-code-from tests`
+- Practice DNC, bot and email services: see [backend/mocks/README.md](backend/mocks/README.md)
 - Frontend: `npm test` inside `frontend/` (also runs when the web image is built)
 
 ## Containers

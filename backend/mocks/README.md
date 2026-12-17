@@ -1,0 +1,41 @@
+# Practice DNC, bot and email services
+
+Nobody is ever called or emailed. Only made-up numbers from `0500000000` to `0500099999` are accepted.
+
+Start them next to a **test copy** of the platform, never the real one:
+`docker compose -f docker-compose.yml -f docker-compose.mocks.yml up -d --build --wait`
+
+- `GET http://localhost:8092/` lists all results below
+- `GET http://localhost:8092/log` shows who was "called" or "emailed"
+- `POST http://localhost:8092/reset` starts again
+
+## The last two digits of the number choose the result
+
+| Ends in | DNC check | Bot |
+|---|---|---|
+| any other | Not on DNC | Verified |
+| 01 | On DNC | - |
+| 02 | No data ("Account Number – Not Found") | Verified |
+| 03 | Empty status with another message | - |
+| 04 / 05 | Error 500 / no answer | - |
+| 06 / 07 | Token refused / check failed | - |
+| 08 | Not on DNC first, on DNC afterwards | No answer |
+| 10 | Not on DNC | Verified |
+| 11 | Not on DNC | Verification failed |
+| 12 / 13 | Not on DNC | No answer / busy |
+| 14 | Not on DNC | No answer first, verified at the second call |
+| 15 | Not on DNC | Result never arrives |
+| 16 / 17 | Not on DNC | Result arrives twice / late |
+| 18 / 22 | Not on DNC | Error 500 / request refused, no call |
+| 19 | Not on DNC | No answer to the request, but the customer is called |
+| 20 | Not on DNC | Success, but our number is missing from the answer |
+| 21 | Not on DNC | Result with an unknown disposition |
+
+## The word before the @ chooses the email result
+
+`failed`, `bounced`, `noresponse`, `noresult`, `twice`, `late`, `error`, `timeout`, for example `bounced@example.com`. Every other address is verified.
+
+## What is real and what is a draft
+
+- From the vendors' samples: the DNC token request and check, its three answers, and the bot's request and success answer.
+- Draft until the vendors send samples: the bot result sent to us, all error answers, and everything about email.

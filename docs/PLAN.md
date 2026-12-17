@@ -1,6 +1,6 @@
 # CPV Calling Platform: Version 1 Plan
 
-**Status: v2.2, APPROVED on 16 Dec 2026. Building one step at a time.**
+**Status: v2.3, APPROVED on 16 Dec 2026; your vendor decisions of 17 Dec 2026 added (D11 to D14). Building one step at a time.**
 
 **Source of truth: the Claude Design canvas "CPV platform screens" and the Credora design system** (imported into `design/` on 16 Dec 2026, version `1797403758-e4b2`). If this plan and the design disagree, the design wins, except where section 0.2 says otherwise and you approve it.
 
@@ -157,11 +157,22 @@ All of these are checked immediately before dialling, every time. If one fails, 
 
 1. The case is in `BOT_CALL_QUEUED`.
 2. The process is active, its calling hours are set, and the current GST time is inside them.
-3. If Check DNC is ON, the latest result for **this exact number** is `false` and less than 15 minutes old. Otherwise it is checked again. **[A2]**
+3. If Check DNC is ON, the latest result for **this exact number** allows a call (`FALSE`, or "No data" **[D11]**) and is less than 15 minutes old. Otherwise it is checked again. **[A2]**
 4. The case is within its call limit.
 5. A simultaneous-call slot is free.
+6. No other call to **this number** is waiting for its result, in any case. **[D13]**
+7. The bot process ID, campaign ID and file name are filled in. **[D12]**
 
 A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
+
+**DNC answers (Etisalat DNCR API) [D11]**
+
+| `dncrStatus` | Meaning | Effect |
+|---|---|---|
+| `"TRUE"` | On the DNC list | No call; Email CPV |
+| `"FALSE"` | Not on the list | Call |
+| `null` with "Account Number – Not Found" | The operator has no data for the number | Call; recorded as **"No data"** |
+| Anything else, error, no answer | Unclear | `TECH_ERROR`; no call |
 
 ### 2.2 Retries
 - Retry count (0 to 2 **[R19]**) and retry gap (at least 5 minutes) are set per process. 1 call + up to 2 retries = **3 calls per round**. **[A5]**
@@ -182,7 +193,7 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 |---|---|---|
 | Valid, first result | 200 | Case moves on |
 | Email "delivered" notice | 200 | Email status becomes Pending reply; case does not move |
-| Unknown attempt ID | 404 | None; logged |
+| Unknown attempt ID (email), or no open call for this bot record and number (bot) **[D13]** | 404 | None; logged |
 | Result already received | 409 | None; logged |
 | Wrong or missing key/signature | 401 | None; logged |
 | Invalid format | 422 | None; logged |
@@ -226,6 +237,14 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 - The host must be on the approved list in `.env`. A request that appears to contain a literal key is refused. **[D5, D7]**
 - **Test** uses sample values and the signed-in Admin's own email address, never a real customer.
 
+### 2.10 Bot call API (your calling system) [D12, D13]
+- One request per call: `POST .../crm/Commonapi/BulkSend`, with the key from `.env`.
+- **Process screen:** bot process ID. **CPV Master screen:** bot campaign ID, bot file name (sent exactly as typed), and which fields fill `card_name`, `sales_agent_name` and `agent_code`. If an ID or the file name is empty, no calls are placed and the screen says why.
+- `customer_number` (9 digits) and `customer_name` come from the Mobile and Customer name fields. `agency_name`, `dialed` and `retain_previous_agnt_mapping` are the same on every call.
+- The call has started when the answer has `success: true` and our number is under "Inserted Record" or "Update Record"; we save its `id`. A clear success without our number, an error, or no answer means `TECH_ERROR`, never an automatic repeat.
+- The calling system cannot return our attempt ID. Results are therefore matched by its `id` and the phone number, and there is only **one open call per phone number**. A second case for the same number waits.
+- Confirmed by you: it dials immediately and does not redial by itself.
+
 ---
 
 ## 3. Technology
@@ -255,9 +274,9 @@ Times are stored in UTC and shown in GST (Dubai).
 | `users` | full_name, email (login), description, role (ADMIN / USER), password_hash, must_change_password, mfa_secret (encrypted), mfa_enabled, failed_logins, locked_until, is_active |
 | `user_process_access` | user_id, process_id, can_view_masked |
 | `user_sessions` | user_id, token_hash, created_at, last_seen_at, expires_at, ip |
-| `processes` | name, description, is_active, dnc_enabled, retry_count (0–2), retry_gap_minutes, calling_days, calling_from, calling_to |
+| `processes` | name, description, is_active, dnc_enabled, retry_count (0–2), retry_gap_minutes, calling_days, calling_from, calling_to, **bot_process_id** |
 | `process_apis` | process_id, name, description, raw_request (encrypted), last_test_at, last_test_status |
-| `cpv_masters` | process_id, name, description, is_active |
+| `cpv_masters` | process_id, name, description, is_active, **bot_campaign_id, bot_file_name, fields used for card name, sales agent and agent code** |
 | `cpv_master_fields` | cpv_master_id, field_name, field_type (TEXT / MOBILE / EMAIL / **CUSTOMER_NAME / REFERENCE**), is_masked, sort_order, **is_removed** |
 | `api_clients` | name, key_prefix, key_hash, scope (cases / bot callback / email callback), allowed processes, allowed IPs, is_active, last_used_at |
 
@@ -351,7 +370,7 @@ Permissions are checked on the server for every request. A User opening another 
 | Method | Path | Used by |
 |---|---|---|
 | POST | `/api/v1/cases` | Power Automate, header `X-API-Key`. Returns the case number |
-| POST | `/api/v1/callbacks/bot` | Bot vendor: attempt ID, **call outcome**, disposition, failure reason, transcript, duration |
+| POST | `/api/v1/callbacks/bot` | Bot vendor: its record `id` and customer number, **call outcome**, disposition, failure reason, transcript, duration |
 | POST | `/api/v1/callbacks/email-cpv` | Email vendor: attempt ID, result (or "delivered"), reason |
 | GET | `/health` | Monitoring |
 
@@ -431,8 +450,8 @@ cpv-platform/
 │   │   ├── services/            # cases, users, masking, reports, export, audit, alerts, retention
 │   │   ├── integrations/        # dnc, bot, email (raw-request renderer)
 │   │   └── worker/
+│   ├── mocks/                   # fake DNC, bot and email APIs, not part of the app image
 │   └── tests/
-├── mocks/                       # fake DNC, bot and email APIs
 └── frontend/
     ├── Dockerfile
     ├── public/fonts/
@@ -469,10 +488,11 @@ cpv-platform/
 AAFAQ is in your original brief but not in the design. It can be added later on screen, with no code.
 
 ### Mock APIs
-The last digits of the test mobile number choose the result: DNC = true, verification success, verification failed, not successful (no answer / busy), success on the second call, no callback, duplicate callback, late callback, API error and API timeout. Waiting times can be shortened so a full retry cycle runs in seconds.
+The last two digits of the test mobile number choose the DNC and bot result; a word in the email address chooses the email result. The full list is in `backend/mocks/README.md`. They accept made-up numbers starting with `05 000` only, so real customers cannot be used by mistake. Waiting times can be shortened so a full retry cycle runs in seconds. The bot result and all error answers use a draft format until the vendor's samples arrive.
 
 ### Tests that must always pass
-- No call when DNC is true, unknown or out of date.
+- No call when DNC is true, unclear or out of date. "No data" allows a call [D11].
+- Never two open calls to the same number.
 - No call outside hours, on unselected days, or beyond the limit, including when several jobs run at once.
 - A server restart during a call request never causes a second call.
 - A User can never reach another process's data.
@@ -528,6 +548,10 @@ The last digits of the test mobile number choose the result: DNC = true, verific
 | D8 | One verification email per round; no reminder email |
 | D9 | Masked fields are read-only for all Users; only an Admin can change them |
 | D10 | Admin has "Re-initiate all tech errors", by process and failed API |
+| D11 | DNC `null` / "Not Found" = the operator has no data: call the customer and record "No data" |
+| D12 | Bot process ID is set per process; campaign ID and file name per CPV Master, sent as typed |
+| D13 | Only one open call per phone number, because the calling system cannot return our attempt ID |
+| D14 | Vendor samples still missing are planned later; practice services use a draft format until then |
 
 ### Assumptions
 | # | Assumption |
@@ -552,7 +576,13 @@ The last digits of the test mobile number choose the result: DNC = true, verific
 | A22 | DNC limit bar is display only, default 5% |
 
 ### Open points
-None. All questions are answered.
+| # | Needed | From | Before |
+|---|---|---|---|
+| 1 | Sample of the call result sent to us (does it hold `id`, number and call time?) | Bot vendor | Finishing step 8 with the real format |
+| 2 | Sample error answers | Bot vendor | Step 16 |
+| 3 | Does the file name of a campaign ever change? | Bot vendor | Step 16 |
+| 4 | Does the DNC API also cover du numbers? If not, how do we treat them? | Etisalat, compliance | Step 16 |
+| 5 | Email CPV API details | Email vendor | Step 16 (useful before step 9) |
 
 ---
 

@@ -1,6 +1,7 @@
 # Automated backend tests with their own throw-away database:
 #   docker compose -f docker-compose.test.yml up --build --exit-code-from tests
-# The mock DNC, bot and email APIs are added here in step 6.
+# The practice DNC, bot and email services are tested here too. To run them next to the platform,
+# use docker-compose.mocks.yml.
 name: cpv-platform-test
 
 services:
