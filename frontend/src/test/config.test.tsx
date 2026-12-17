@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { guessType } from '../pages/FieldBuilder';
+import { timeAgo } from '../pages/CpvMasters';
 import { dayRanges } from '../pages/Processes';
 import { open } from './open';
 import { ADMIN, Refusal, USER, fakeServer } from './server';
@@ -43,7 +44,19 @@ const base = {
     secret_names: ['EIB_KEY'],
   },
   'GET /cpv-masters': {
-    masters: [{ id: 5, process_id: 1, process_name: 'ENBD', name: 'ENBD Cards', description: '', fields: FIELDS }],
+    masters: [
+      {
+        id: 5,
+        process_id: 1,
+        process_name: 'ENBD',
+        name: 'ENBD Cards',
+        description: '',
+        fields: FIELDS,
+        cases_today: 186,
+        cases_to_review: 6,
+        last_case_at: new Date().toISOString(),
+      },
+    ],
     processes: [
       { id: 1, name: 'ENBD', master_count: 1 },
       { id: 2, name: 'EIB', master_count: 0 },
@@ -134,11 +147,18 @@ describe('CPV Masters', () => {
     expect(guessType('Second Mobile', [{ name: 'Mobile', type: 'MOBILE', masked: false }])).toBe('TEXT');
   });
 
+  it('writes how long ago the last case arrived', () => {
+    const now = Date.parse('2026-12-16T12:00:00Z');
+    expect(timeAgo('2026-12-16T11:58:00Z', now)).toBe('2 min ago');
+    expect(timeAgo('2026-12-16T09:00:00Z', now)).toBe('3 h ago');
+    expect(timeAgo('2026-12-14T11:00:00Z', now)).toBe('2 days ago');
+  });
+
   it('lists masters for Admins only', async () => {
     fakeServer(base);
     const page = open('/cpv-masters');
     const row = (await screen.findByRole('rowheader', { name: /ENBD Cards/ })).closest('tr')!;
-    expect(row.textContent).toContain('ENBD210');
+    expect(row.textContent).toBe('ENBD CardsLast case just nowENBD211866 pendingEdit');
     page.unmount();
 
     const calls = fakeServer({ 'GET /auth/state': USER });

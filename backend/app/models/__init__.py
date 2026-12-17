@@ -1,6 +1,7 @@
-from app.models.api_calls import Api, ApiCall
+from app.models.api_calls import Api, ApiCall, ApiClient, Scope
 from app.models.audit import AuditEntry
 from app.models.base import Base
+from app.models.cases import Case, CaseEvent, CaseStatus, ReviewReason
 from app.models.config import CpvMaster, CpvMasterField, EmailApi, FieldType, Process
 from app.models.system import ServiceHeartbeat
 from app.models.users import Role, User, UserProcessAccess, UserSession
@@ -8,14 +9,20 @@ from app.models.users import Role, User, UserProcessAccess, UserSession
 __all__ = [
     "Api",
     "ApiCall",
+    "ApiClient",
     "AuditEntry",
     "Base",
+    "Case",
+    "CaseEvent",
+    "CaseStatus",
     "CpvMaster",
     "CpvMasterField",
     "EmailApi",
     "FieldType",
     "Process",
+    "ReviewReason",
     "Role",
+    "Scope",
     "ServiceHeartbeat",
     "User",
     "UserProcessAccess",

@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import json
 import unicodedata
 from functools import lru_cache
 
@@ -62,3 +63,16 @@ class EncryptedText(TypeDecorator[str]):
 
     def process_result_value(self, value: str | None, dialect) -> str | None:
         return None if value is None else decrypt(value)
+
+
+class EncryptedJson(EncryptedText):
+    """The same for a dictionary."""
+
+    cache_ok = True
+
+    def process_bind_param(self, value: dict | None, dialect) -> str | None:
+        return super().process_bind_param(None if value is None else json.dumps(value), dialect)
+
+    def process_result_value(self, value: str | None, dialect) -> dict | None:
+        text = super().process_result_value(value, dialect)
+        return None if text is None else json.loads(text)

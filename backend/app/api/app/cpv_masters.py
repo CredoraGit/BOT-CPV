@@ -1,5 +1,6 @@
 """CPV Master setup. Every endpoint here is for Admins only."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
@@ -10,6 +11,7 @@ from app.api.app.fields import Description, FieldName, Name
 from app.api.app.processes import Saved
 from app.models import FieldType
 from app.services import config
+from app.services.cases import MasterFigures, figures_by_master
 
 router = APIRouter(prefix="/cpv-masters", dependencies=[Depends(admin_user)])
 
@@ -44,6 +46,9 @@ class MasterOut(BaseModel):
     name: str
     description: str
     fields: list[FieldOut]
+    cases_today: int
+    cases_to_review: int
+    last_case_at: datetime | None
 
 
 class ProcessName(BaseModel):
@@ -59,6 +64,8 @@ class MastersPage(BaseModel):
 
 @router.get("")
 def list_masters(db: Db) -> MastersPage:
+    figures = figures_by_master(db)
+    none = MasterFigures()
     masters = [
         MasterOut(
             id=master.id,
@@ -70,6 +77,9 @@ def list_masters(db: Db) -> MastersPage:
                 FieldOut(name=f.name, type=FieldType(f.field_type), masked=f.is_masked)
                 for f in master.fields
             ],
+            cases_today=figures.get(master.id, none).today,
+            cases_to_review=figures.get(master.id, none).review,
+            last_case_at=figures.get(master.id, none).last_case_at,
         )
         for master in config.list_masters(db)
     ]

@@ -21,11 +21,31 @@ export interface Master {
   name: string;
   description: string;
   fields: MasterField[];
+  cases_today: number;
+  cases_to_review: number;
+  last_case_at: string | null;
 }
 
 export interface MastersPage {
   masters: Master[];
   processes: { id: number; name: string; master_count: number }[];
+}
+
+/** "2 min ago", "3 h ago" or "5 days ago". */
+export function timeAgo(time: string, now = Date.now()): string {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(time)) / 60_000));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? '1 day ago' : `${days} days ago`;
+}
+
+function ReviewBadge({ master }: { master: Master }) {
+  if (!master.last_case_at) return <span className="text-ink-muted">–</span>;
+  if (master.cases_to_review === 0) return <Badge tone="success">All clear</Badge>;
+  return <Badge tone="warning">{master.cases_to_review} pending</Badge>;
 }
 
 const SAMPLE = {
@@ -92,16 +112,19 @@ function MasterTable({ masters }: { masters: Master[] }) {
           <tr key={master.id}>
             <th scope="row" className="font-normal">
               <div className="font-semibold">{master.name}</div>
-              {/* Case figures follow with the case API (step 5) and the cases screen (step 11). */}
-              <div className="mt-0.5 text-xs text-ink-muted">No cases yet</div>
+              <div className="mt-0.5 text-xs text-ink-muted">
+                {master.last_case_at ? `Last case ${timeAgo(master.last_case_at)}` : 'No cases yet'}
+              </div>
             </th>
             <td>
               <Badge tone="brand">{master.process_name}</Badge>
             </td>
             <td className="text-right">{master.fields.length}</td>
             <td className="text-right">{master.fields.filter((field) => field.masked).length}</td>
-            <td className="text-right">0</td>
-            <td className="text-ink-muted">–</td>
+            <td className="text-right">{master.cases_today}</td>
+            <td>
+              <ReviewBadge master={master} />
+            </td>
             <td className="text-right">
               <Link className="text-link" to={`/cpv-masters/${master.id}`} aria-label={`Edit ${master.name}`}>
                 Edit

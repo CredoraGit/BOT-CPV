@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 4 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters). Not ready to put online yet.
+**Progress:** step 5 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API). Not ready to put online yet.
 
 ## Start it
 
@@ -40,6 +40,22 @@ Stop it with `docker compose stop`. Your data is kept.
 2. Run `docker compose up -d` to load the change.
 3. On the Process screen, paste the request and write `{{secret:EIB_EMAIL_KEY}}` where the key belongs. Keys are never shown on screen.
 4. Save the process, then click **Test**. This really sends the request, with sample values and your own email address.
+
+## Connect Power Automate
+
+1. Create a key: `docker compose exec api python -m app.manage create-api-key`. It is shown once.
+2. In the flow, add an HTTP action: method `POST`, address `https://<our server>/api/v1/cases`, header `X-API-Key` with the key. Turn on *Secure Inputs* in the action's settings, so the key does not show in the run history.
+3. Body: copy the JSON from the CPV Master screen and replace each `…` with the form answer. Process, CPV Master and field names must be exactly the same as on screen.
+
+| Answer | Meaning |
+|---|---|
+| 201 | Case created. `status` is `MANUAL_REVIEW` when the mobile number is missing or not a UAE mobile |
+| 200 | This submission was already received; nothing new was created |
+| 400, 413, 422 | The request is wrong; `detail` says why. Nothing was saved |
+| 401, 403 | Wrong key, or not allowed for this process or IP address |
+| 429, 500 | Too many requests, or our error. Power Automate tries again by itself |
+
+Other commands: `list-api-keys` and `disable-api-key`. To replace a key, create a new one, change the flow, then disable the old one.
 
 ## Good to know
 

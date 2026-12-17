@@ -1,0 +1,98 @@
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.encryption import EncryptedJson, EncryptedText
+from app.models.base import Base
+
+
+class CaseStatus(StrEnum):
+    """Plan, section 1.1. The last two are final."""
+
+    RECEIVED = "RECEIVED"
+    DNC_CHECK = "DNC_CHECK"
+    BOT_CALL_QUEUED = "BOT_CALL_QUEUED"
+    BOT_CALL_IN_PROGRESS = "BOT_CALL_IN_PROGRESS"
+    CPV_CALL_FAILED = "CPV_CALL_FAILED"
+    EMAIL_CPV_QUEUED = "EMAIL_CPV_QUEUED"
+    EMAIL_CPV_SENT = "EMAIL_CPV_SENT"
+    MANUAL_REVIEW = "MANUAL_REVIEW"
+    TECH_ERROR = "TECH_ERROR"
+    CPV_SUCCESS = "CPV_SUCCESS"
+    EMAIL_CPV_SUCCESS = "EMAIL_CPV_SUCCESS"
+
+
+class ReviewReason(StrEnum):
+    """Why a person has to look at the case. Later steps add theirs here."""
+
+    INVALID_DATA = "INVALID_DATA"
+
+
+def _one_of(column: str, values: type[StrEnum]) -> str:
+    return f"{column} IN ({', '.join(repr(str(value)) for value in values)})"
+
+
+class Case(Base):
+    """One lead. Deleted after 90 days (step 14)."""
+
+    __tablename__ = "cases"
+    __table_args__ = (
+        # Forms numbers its responses per form, so the same number may exist in other masters.
+        UniqueConstraint("cpv_master_id", "submission_id"),
+        CheckConstraint(_one_of("status", CaseStatus), name="status"),
+        CheckConstraint(
+            "(status = 'MANUAL_REVIEW') = (review_reason IS NOT NULL)", name="review_reason"
+        ),
+        Index("ix_cases_cpv_master_id_inserted_at", "cpv_master_id", "inserted_at"),
+    )
+
+    # The case number on screen is CPV-10001, CPV-10002, ...
+    id: Mapped[int] = mapped_column(
+        BigInteger, Identity(always=True, start=10001), primary_key=True
+    )
+    process_id: Mapped[int] = mapped_column(ForeignKey("processes.id"))
+    cpv_master_id: Mapped[int] = mapped_column(ForeignKey("cpv_masters.id"))
+    submission_id: Mapped[str] = mapped_column(String(100))
+    # Field name -> value, as received. All of it is encrypted, masked or not.
+    field_values: Mapped[dict[str, str]] = mapped_column(EncryptedJson)
+    # Ready to use for calls and emails. Empty when missing or not valid.
+    mobile: Mapped[str | None] = mapped_column(EncryptedText)
+    email: Mapped[str | None] = mapped_column(EncryptedText)
+    status: Mapped[str] = mapped_column(String(30))
+    review_reason: Mapped[str | None] = mapped_column(String(30))
+    inserted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    events: Mapped[list["CaseEvent"]] = relationship(
+        order_by="CaseEvent.id", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def number(self) -> str:
+        return f"CPV-{self.id}"
+
+
+class CaseEvent(Base):
+    """One line of a case's history. Holds field names, never their values."""
+
+    __tablename__ = "case_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    from_status: Mapped[str | None] = mapped_column(String(30))
+    to_status: Mapped[str] = mapped_column(String(30))
+    reason: Mapped[str | None] = mapped_column(String(30))
+    triggered_by: Mapped[str] = mapped_column(String(200))
+    details: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))

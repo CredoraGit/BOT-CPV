@@ -16,6 +16,8 @@ from app.core.settings import get_settings
 from app.main import app
 from app.models import (
     ApiCall,
+    ApiClient,
+    Case,
     CpvMaster,
     CpvMasterField,
     EmailApi,
@@ -29,6 +31,9 @@ from app.services import config, email_request
 
 TABLES = (
     ApiCall,
+    ApiClient,
+    # Its history is deleted with it.
+    Case,
     UserSession,
     UserProcessAccess,
     User,
