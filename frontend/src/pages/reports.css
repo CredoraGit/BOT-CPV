@@ -1,0 +1,221 @@
+.report-card {
+  border: 1px solid #dfe3ea;
+  border-radius: 18px;
+  background: #fff;
+}
+.report-types {
+  display: flex;
+  overflow-x: auto;
+  gap: 4px;
+  border-bottom: 1px solid #dfe3ea;
+}
+.report-types > span {
+  flex: none;
+  height: 38px;
+  padding: 0 14px;
+  color: var(--color-ink-muted);
+  font: 500 14px/36px var(--font-display);
+}
+.report-types > span[aria-current] {
+  border-bottom: 2px solid var(--color-brand);
+  color: var(--color-brand);
+}
+.report-types small {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--color-surface-sunken);
+  font-size: 10px;
+}
+.filter-select {
+  height: 34px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid #dfe3ea;
+  border-radius: 999px;
+  background: #fff;
+  font: 500 12px var(--font-text);
+  cursor: pointer;
+}
+.report-card .search-box.case-search {
+  flex: 1 1 240px;
+  max-width: 320px;
+  height: 36px;
+}
+.export-menu {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  width: 220px;
+  padding: 6px;
+  border: 1px solid #dfe3ea;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 40px rgba(45, 27, 78, 0.14);
+}
+.export-menu button {
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.export-menu button:hover {
+  background: var(--color-brand-soft);
+}
+.export-menu p {
+  padding: 6px 12px 4px;
+  color: var(--color-ink-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+.report-totals {
+  display: grid;
+  overflow: hidden;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+/* Lines between the boxes, also when they are on several rows. */
+.report-totals > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 18px;
+  box-shadow:
+    1px 0 #eef0f4,
+    0 1px #eef0f4;
+}
+.report-totals dt {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--color-ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.report-totals dd {
+  margin-top: 4px;
+  font: 500 22px/26px var(--font-display);
+}
+.report-scroll {
+  overflow: auto;
+  max-height: 560px;
+}
+/* Separate borders, because joined ones disappear under headings that stay in place. */
+.report-table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  line-height: 17px;
+}
+.report-table :is(th, td) {
+  padding: 10px 12px;
+  border-bottom: 1px solid #eef0f4;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.report-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #f7f8fb;
+  color: var(--color-ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.report-table .stick {
+  position: sticky;
+  z-index: 2;
+  left: 0;
+  border-right: 1px solid #e6e9ef;
+  background: #fff;
+}
+.report-table thead .stick {
+  z-index: 3;
+  background: #f7f8fb;
+}
+.report-table .group-start {
+  border-left: 2px solid #e6e9ef;
+}
+.report-table tbody tr {
+  cursor: pointer;
+}
+.report-table tbody tr:hover :is(th, td) {
+  background: #faf6fa;
+}
+.cell-value {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+}
+.page-buttons {
+  display: flex;
+  gap: 4px;
+}
+.page-buttons button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #dfe3ea;
+  border-radius: 999px;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.page-buttons button:disabled {
+  color: var(--color-line-strong);
+  cursor: default;
+}
+.page-buttons button[aria-current] {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #fff;
+  font-weight: 600;
+}
+.report-drawer {
+  width: min(440px, 100%);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0 0 0 auto;
+  color: var(--color-ink);
+  box-shadow: -12px 0 40px rgba(45, 27, 78, 0.18);
+}
+.report-drawer[open] {
+  animation: slide 0.28s ease-out;
+}
+.report-drawer::backdrop {
+  background: rgba(45, 27, 78, 0.25);
+}
+.drawer-fields {
+  display: grid;
+  overflow: hidden;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid #eef0f4;
+  border-radius: 12px;
+}
+/* A shadow, because the frame hides it below the last row. */
+.drawer-fields > div {
+  padding: 8px 12px;
+  box-shadow: 0 1px #eef0f4;
+}
+.drawer-fields dt {
+  overflow-wrap: anywhere;
+  color: var(--color-ink-muted);
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.drawer-fields dd {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  white-space: pre-line;
+}

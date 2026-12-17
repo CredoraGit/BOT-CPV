@@ -1,8 +1,8 @@
 """The dashboard and its Excel export. Only numbers, and only of the person's own processes."""
 
 from dataclasses import asdict
-from datetime import date, datetime, timedelta
-from typing import Annotated, Literal
+from datetime import date, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
@@ -10,19 +10,15 @@ from pydantic import BaseModel
 from app.api.app.cases import CurrentAccess
 from app.api.app.deps import ClientIp, Db, SignedInUser
 from app.core import clock
-from app.core.errors import Refused
 from app.core.settings import get_settings
 from app.models import Process
 from app.services import config, dashboard
 from app.services.audit import AuditAction, record
 from app.services.auth import actor_of
-from app.services.daily_stats import today
-from app.services.dashboard import Figures, Period
+from app.services.dashboard import Figures, Period, RangeName, period_of
 from app.services.spreadsheet import MEDIA_TYPE, Percent, Spreadsheet
 
 router = APIRouter(prefix="/dashboard")
-RangeName = Literal["today", "7d", "30d", "custom"]
-DAYS = {"today": 1, "7d": 7, "30d": 30}
 
 
 def chosen_period(
@@ -30,17 +26,7 @@ def chosen_period(
     start: date | None = None,
     end: date | None = None,
 ) -> Period:
-    if range_ != "custom":
-        return Period(today() - timedelta(days=DAYS[range_] - 1), today())
-    if start is None or end is None:
-        raise Refused("Choose both dates.")
-    if start > end:
-        raise Refused("The first date must not be after the last date.")
-    if end > today():
-        raise Refused("The last date is in the future.")
-    if (end - start).days >= dashboard.MAX_DAYS:
-        raise Refused("Choose at most one year.")
-    return Period(start, end)
+    return period_of(range_, start, end)
 
 
 class View:

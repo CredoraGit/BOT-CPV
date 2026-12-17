@@ -424,7 +424,9 @@ Auth and MFA, users and rights, processes and Email API (with test), CPV Masters
 - Columns: Case ID, Process, Inserted, Call initiated, DNC status, Call status, Disposition, case fields (toggle), Attempt 1/2/3, Email sent, Email status.
 - Case field columns: with one CPV Master selected, all its fields. Otherwise CPV Master, Customer, Mobile, App ref, and fields shared by the masters shown. Exports always include every field.
 - Attempt columns show the **latest round**; the drawer timeline shows every round. **[D6]**
-- Email status Failed covers failed, bounced and no response. The drawer shows which.
+- Email status Failed covers failed, bounced and no response. The drawer shows which. In phase 1 the choices are Not sent, Sent and Failed (sending did not work); the customer's answers follow in phase 2. **[D15]**
+- DNC status also has "No data" (D11) and "Not checked". Call status also has "No result".
+- One export file holds at most 50,000 cases.
 
 **Logo:** the white "Financing Brokers L.L.C." version without the IDMM line, as the design uses on login, sidebar and the phone top bar. The file `Credora Logo_Finance Brokers LLC white (1).svg` is used because its text is converted to shapes. The other SVGs need the Futura font installed and would look wrong without it. The empty margin and purple background are trimmed in step 1; the artwork is unchanged.
 

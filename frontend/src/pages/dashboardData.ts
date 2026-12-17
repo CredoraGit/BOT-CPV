@@ -1,5 +1,7 @@
 /** What the server sends for the dashboard, and how the numbers are added and written. */
 
+import { dayLabel, periodLabel } from '../period';
+
 export type FigureName = 'received' | 'verified' | 'progress' | 'review' | 'email' | 'tech' | 'dnc';
 export type HealthState = 'ok' | 'warn' | 'down' | 'idle';
 
@@ -50,22 +52,11 @@ export const total = (data: DashboardData, figure: FigureName) => sum(series(dat
 export const count = (number: number) => number.toLocaleString('en-US');
 export const percent = (part: number, all: number) => (all ? `${Math.round((part / all) * 100)}%` : '–');
 
-const day = (date: string, year = false) =>
-  new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'UTC',
-    day: 'numeric',
-    month: 'short',
-    year: year ? 'numeric' : undefined,
-  }).format(new Date(`${date}T00:00:00Z`));
-
 export const momentLabel = (moment: number | string) =>
-  typeof moment === 'number' ? `${String(moment).padStart(2, '0')}:00` : day(moment);
+  typeof moment === 'number' ? `${String(moment).padStart(2, '0')}:00` : dayLabel(moment);
 
-/** "Today", "Last 7 days", "2 Jan 2030" or "27 Dec 2029 – 2 Jan 2030". Taken from the data, so it always fits the numbers. */
+/** Taken from the data, so it always fits the numbers. */
 export function spanLabel(data: DashboardData): string {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date(data.updated_at));
-  const days = (Date.parse(data.end) - Date.parse(data.start)) / 86_400_000 + 1;
-  if (data.end === today && (days === 7 || days === 30)) return `Last ${days} days`;
-  if (data.start !== data.end) return `${day(data.start, true)} – ${day(data.end, true)}`;
-  return data.start === today ? 'Today' : day(data.start, true);
+  return periodLabel(data.start, data.end, today);
 }

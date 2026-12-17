@@ -8,11 +8,13 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import Literal
 
 from sqlalchemy import Integer, Select, case, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
+from app.core.errors import Refused
 from app.core.settings import get_settings
 from app.models import (
     OPEN_STATES,
@@ -71,6 +73,25 @@ class Period:
 
     def list(self) -> list[date]:
         return [self.start + timedelta(days=n) for n in range(self.days)]
+
+
+RangeName = Literal["today", "7d", "30d", "custom"]
+DAYS = {"today": 1, "7d": 7, "30d": 30}
+
+
+def period_of(name: RangeName, start: date | None, end: date | None) -> Period:
+    """The chosen days, as on the buttons of the dashboard and the report."""
+    if name != "custom":
+        return Period(today() - timedelta(days=DAYS[name] - 1), today())
+    if start is None or end is None:
+        raise Refused("Choose both dates.")
+    if start > end:
+        raise Refused("The first date must not be after the last date.")
+    if end > today():
+        raise Refused("The last date is in the future.")
+    if (end - start).days >= MAX_DAYS:
+        raise Refused("Choose at most one year.")
+    return Period(start, end)
 
 
 # (CPV Master, day or hour, figure) -> number of cases

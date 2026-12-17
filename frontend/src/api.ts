@@ -46,8 +46,8 @@ export async function api<T = void>(method: string, path: string, options: Optio
 }
 
 /** Saves a file from our server, under the name the server gives it. */
-export async function download(path: string): Promise<void> {
-  const response = await request('GET', path, {});
+export async function download(path: string, body?: unknown): Promise<void> {
+  const response = await request(body === undefined ? 'GET' : 'POST', path, { body });
   const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
   const address = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');

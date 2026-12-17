@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 12 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA, dashboard). Not ready to put online yet.
+**Progress:** step 13 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA, dashboard, CPV report). Not ready to put online yet.
 
 ## Start it
 
@@ -146,6 +146,16 @@ Users see the CPV Masters of their own processes. Admins open the same pages wit
 - `DNC_LIMIT_PERCENT` (5) is only a mark on the screen. It never stops calls.
 - **Export** saves the same numbers in Excel and is written to the audit log.
 - The worker saves totals per day in `daily_stats` after every midnight and when it starts. They hold no customer data and stay when cases are deleted.
+
+### CPV report
+
+- One line per case, for the cases **received** in the chosen period. The call, the attempts and the email are those of the latest round; the details beside the report show every round.
+- **Call status** is the last call. **Disposition** is the result: "Call not successful" also covers a call that will be repeated.
+- **DNC status:** "No data" means the operator does not know the number, so the customer is called. "Check off" means the DNC check is off for the process.
+- **Email:** "Sent" or "Failed" is about sending. Whether the customer confirmed is phase 2.
+- **Excel and CSV** contain every filtered case with every field, also fields that were removed later. Values hidden on screen are hidden in the file. One file holds at most 50,000 cases.
+- Each export is written to the audit log with the person, the number of rows and which filters were used, never what was typed.
+- In a CSV file, a text that could be read as a formula starts with an apostrophe.
 
 ### Tech errors
 

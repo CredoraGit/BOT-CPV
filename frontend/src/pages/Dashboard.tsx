@@ -5,7 +5,8 @@ import { Link, useSearchParams } from 'react-router';
 import { download, errorMessage } from '../api';
 import { useAuth } from '../auth';
 import { DownloadIcon } from '../components/icons';
-import { Button, ErrorNote, Field } from '../components/ui';
+import { RANGES, RangePicker } from '../components/RangePicker';
+import { Button, ErrorNote } from '../components/ui';
 import { useLoad } from '../useLoad';
 import { shortTime } from './CaseTable';
 import { CasesSection } from './DashboardCases';
@@ -13,13 +14,6 @@ import { OutcomeBar, RateBars, Sparkline, TrendChart } from './DashboardCharts';
 import { count, percent, spanLabel, total } from './dashboardData';
 import type { DashboardData, HealthState } from './dashboardData';
 import './dashboard.css';
-
-const RANGES = [
-  ['today', 'Today'],
-  ['7d', '7 days'],
-  ['30d', '30 days'],
-  ['custom', 'Custom'],
-] as const;
 
 /** The address holds the choice, so "back" and bookmarks work. */
 function useChoice() {
@@ -30,9 +24,9 @@ function useChoice() {
   if (range === 'custom') {
     for (const name of ['start', 'end']) if (params.get(name)) query.set(name, params.get(name)!);
   }
-  const choose = (changes: Record<string, string>) => {
+  const choose = (changes: { process?: string; range?: string; start?: string; end?: string }) => {
     const next = { process: params.get('process') ?? '', range, ...changes };
-    setParams(Object.fromEntries(Object.entries(next).filter(([, value]) => value)), { replace: true });
+    setParams(Object.fromEntries(Object.entries(next).filter(([, value]) => value)) as Record<string, string>, { replace: true });
   };
   return { range, process: params.get('process') ?? '', query: query.toString(), choose };
 }
@@ -82,7 +76,13 @@ export function Dashboard() {
               </option>
             ))}
           </select>
-          <RangePicker choice={choice} data={data} />
+          <RangePicker
+            label="Date range"
+            range={choice.range}
+            start={data?.start}
+            end={data?.end}
+            onChoose={choice.choose}
+          />
           <Button className="button-small" disabled={busy || !data} onClick={() => void save()}>
             <DownloadIcon />
             {busy ? 'Exporting…' : 'Export'}
@@ -96,51 +96,6 @@ export function Dashboard() {
         </p>
       )}
       {data && data.processes.length > 0 && !error && <Figures data={data} />}
-    </div>
-  );
-}
-
-function RangePicker({ choice, data }: { choice: ReturnType<typeof useChoice>; data: DashboardData | null }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="relative" onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}>
-      <div role="group" aria-label="Date range" className="range-buttons">
-        {RANGES.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={choice.range === key}
-            aria-expanded={key === 'custom' ? open : undefined}
-            onClick={() => {
-              if (key === 'custom') return setOpen(!open);
-              setOpen(false);
-              choice.choose({ range: key });
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {open && (
-        <form
-          aria-label="Custom date range"
-          className="range-popup"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const dates = new FormData(event.currentTarget);
-            choice.choose({ range: 'custom', start: String(dates.get('start')), end: String(dates.get('end')) });
-            setOpen(false);
-          }}
-        >
-          <div className="grid grid-cols-2 gap-2.5">
-            <Field label="From" name="start" type="date" required autoFocus defaultValue={data?.start} />
-            <Field label="To" name="end" type="date" required defaultValue={data?.end} />
-          </div>
-          <Button type="submit" className="button-small">
-            Apply range
-          </Button>
-        </form>
-      )}
     </div>
   );
 }

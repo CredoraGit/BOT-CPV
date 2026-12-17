@@ -55,46 +55,6 @@
   border-color: var(--color-line);
   font: 500 12px var(--font-text);
 }
-.range-buttons {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid #dfe3ea;
-  border-radius: 999px;
-  background: #fff;
-}
-.range-buttons button {
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 999px;
-  font: 500 13px var(--font-display);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.range-buttons button[aria-pressed='true'] {
-  background: var(--color-brand);
-  color: #fff;
-}
-.range-popup {
-  position: absolute;
-  top: 46px;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: min(330px, calc(100vw - 32px));
-  padding: 16px;
-  border: 1px solid #dfe3ea;
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 12px 40px rgba(45, 27, 78, 0.14);
-}
-.range-popup .input {
-  min-height: 38px;
-  padding: 0 8px;
-  font-size: 13px;
-}
-
 /* Layout */
 .dashboard-columns {
   display: flex;
@@ -589,9 +549,5 @@ a.case-chart:hover {
   }
   .health-ticks {
     display: none;
-  }
-  .range-popup {
-    right: auto;
-    left: 0;
   }
 }

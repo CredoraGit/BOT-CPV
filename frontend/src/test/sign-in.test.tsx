@@ -23,7 +23,7 @@ describe('sign in', () => {
     await userEvent.type(digit(1), '123456');
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByRole('heading', { name: 'Reports' })).toBeTruthy();
-    expect(calls.slice(1).map((call) => call.body)).toEqual([
+    expect(calls.slice(1, 3).map((call) => call.body)).toEqual([
       { email: 'it@example.com', password: 'my password 123' },
       { code: '123456' },
     ]);
