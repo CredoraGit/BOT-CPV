@@ -126,6 +126,8 @@ services:
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
     # No port of its own: Coolify's proxy, or docker-compose.override.yml on this computer.
+    # Tells Coolify which port the website listens on. It opens nothing on the server.
+    expose: ["8080"]
     depends_on:
       api: { condition: service_healthy }
     healthcheck:

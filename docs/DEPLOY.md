@@ -55,7 +55,11 @@ Leave every other setting out. The defaults are right.
 
 ## 4. Web address
 
-Under the `web` service, set **Domains** to the test address followed by `:8080`, e.g. `https://cpv-test.example.com:8080`. The `:8080` tells Coolify's proxy which port of the container to use; visitors never see it. Use `http://` or `https://` in the same way as your other Coolify sites behind the tunnel.
+Under **Access → Add Domain** (or **Domains**): service `web`, port `8080`, and the test address, e.g. `cpv-test.example.com`. The port tells Coolify's proxy which port of the container to use; visitors never see it.
+
+**Protocol `http`** when the Cloudflare Tunnel goes to Coolify's proxy on `http://localhost:80`. Cloudflare gives visitors https. With `https` here, Coolify would try to get its own certificate, which cannot work behind a tunnel.
+
+In the tunnel's published application: the same hostname, **Service URL** `http://localhost:80`, path empty, and the HTTP settings left at their defaults. The original host name must reach Coolify, so do not set an HTTP Host Header.
 
 Give no address to any other service. Only `web` may be reachable.
 
@@ -74,8 +78,16 @@ The commands below run in Coolify's **Terminal** tab, in the container that is n
 Do these in this order. **The key in step 2 must be in place before any case is sent.** Otherwise the practice calls never get their results, and after 10 open calls nothing else is called for an hour.
 
 1. Container `api`: `python -m app.manage create-admin` gives the first Admin and a temporary password. Sign in at the test address, set a password and the authenticator. Create a second Admin on the Users screen.
-2. Container `api`: `python -m app.manage create-api-key`, name `Practice bot`, choose **2** (sending call results). In **Environment Variables**, add `MOCK_BOT_RESULT_KEY` with this key, then click **Redeploy**.
-3. Container `api`: `python -m app.manage create-api-key`, name `Power Automate test`, choose **1** (sending cases). Keep this key for the flow, in section 7.
+2. Container `api`: `python -m app.manage create-api-key`, name `Practice bot`, choose **2** (sending call results), processes and IP addresses empty. In **Environment Variables**, fill in `MOCK_BOT_RESULT_KEY` with this key (Coolify may already list it, empty), then click **Redeploy**. Wait until the redeploy has finished.
+
+   Check it in container `mocks`:
+   ```
+   python -c "import os,httpx; r=httpx.post('http://api:8000/api/v1/callbacks/bot', json={}, headers={'X-API-Key': os.environ['BOT_RESULT_KEY']}); print(r.status_code, r.text[:120])"
+   ```
+   **422** "Missing or not valid: …" means the key is accepted (the empty test result changes nothing). **401** means the key is missing or wrong: copy it again, without spaces or quotes, and redeploy.
+
+   Calls placed before this works never get a result. They become tech errors after 60 minutes, and an Admin restarts them on the Tech errors page.
+3. Container `api`: `python -m app.manage create-api-key`, name `Power Automate test`, choose **1** (sending cases). Keep this key for the flow, in section 7, and never paste it into a chat or email. A key that was shown somewhere: create a new one, then `disable-api-key` for the old one.
 4. On the screens, as on your own computer:
    - **Process**: calling days and hours, and any number as **Bot process ID**.
    - **Email CPV API** of the process: paste the practice request below.
