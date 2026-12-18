@@ -1,22 +1,23 @@
+# The real platform. Coolify uses this file as it is; docker-compose.override.yml adds what only
+# this computer needs. The test site with practice services: docker-compose.test-site.yml
 name: cpv-platform
 
 x-app: &app
   build:
     context: ./backend
     target: app
-  image: cpv-backend
   init: true
   security_opt: ["no-new-privileges:true"]
 
 x-db-env: &db-env
   ENVIRONMENT: ${ENVIRONMENT:-production}
   DB_NAME: ${DB_NAME:-cpv}
-  DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in .env}
+  DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
 
 x-app-env: &app-env
   <<: *db-env
-  ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?Run python scripts/create_env.py}
-  FINGERPRINT_KEY: ${FINGERPRINT_KEY:?Run python scripts/create_env.py}
+  ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?}
+  FINGERPRINT_KEY: ${FINGERPRINT_KEY:?}
   CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-X-Real-IP}
   EMAIL_API_HOSTS: ${EMAIL_API_HOSTS:-}
   EMAIL_API_SECRETS: ${EMAIL_API_SECRETS:-}
@@ -50,7 +51,7 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-cpv}
       POSTGRES_USER: cpv_owner
-      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -66,7 +67,7 @@ services:
     restart: "no"
     environment:
       <<: *db-env
-      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD in .env}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -106,25 +107,23 @@ services:
     build:
       context: ./backend
       target: backup
-    image: cpv-backup
     restart: unless-stopped
     stop_grace_period: 30s
     environment:
       <<: *app-env
-      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?Set DB_OWNER_PASSWORD in .env}
-      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?Run python scripts/create_env.py}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?}
     volumes:
-      - ${BACKUP_FOLDER:-./backups}:/backups
+      # On Coolify: the folder "backups" in the folder of this site on the server.
+      - ./backups:/backups
     depends_on:
       migrate: { condition: service_completed_successfully }
 
   web:
     build: ./frontend
-    image: cpv-web
     restart: unless-stopped
     security_opt: ["no-new-privileges:true"]
-    # Reachable from this computer only. Cloudflare Tunnel / Coolify provides outside access.
-    ports: ["127.0.0.1:${WEB_PORT:-8090}:8080"]
+    # No port of its own: Coolify's proxy, or docker-compose.override.yml on this computer.
     depends_on:
       api: { condition: service_healthy }
     healthcheck:

@@ -2,11 +2,13 @@
 
 If .env already exists, only settings that are missing from it are added. Existing values are
 never changed, so this is safe to run after every update.
+With --print, it only shows new secrets for another server, and changes nothing.
 """
 
 import base64
 import re
 import secrets
+import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
@@ -21,6 +23,18 @@ def new_value(name: str) -> str:
         return secrets.token_urlsafe(32)
     return ""
 
+
+if "--print" in sys.argv:
+    # For a server where the settings are typed in, such as Coolify. .env is not touched.
+    for name in (
+        "DB_OWNER_PASSWORD",
+        "DB_APP_PASSWORD",
+        "ENCRYPTION_KEYS",
+        "FINGERPRINT_KEY",
+        "BACKUP_PASSPHRASE",
+    ):
+        print(f"{name}={new_value(name)}")
+    sys.exit()
 
 template = (root / ".env.example").read_text(encoding="utf-8")
 existing = target.read_text(encoding="utf-8") if target.exists() else ""

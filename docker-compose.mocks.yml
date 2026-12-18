@@ -1,12 +1,12 @@
 # Adds practice DNC, bot and email services. For a test copy only, never for the real platform:
-#   docker compose -f docker-compose.yml -f docker-compose.mocks.yml up -d --build --wait
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.mocks.yml up -d --build --wait
+# On Coolify they are part of docker-compose.test-site.yml.
 # Results are sent to the platform from steps 8 and 9 on, when it can receive them.
 services:
   mocks:
     build:
       context: ./backend
       target: mocks
-    image: cpv-mocks
     init: true
     security_opt: ["no-new-privileges:true"]
     environment:

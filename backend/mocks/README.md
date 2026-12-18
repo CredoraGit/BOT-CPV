@@ -3,7 +3,9 @@
 Nobody is ever called or emailed. Only made-up numbers from `0500000000` to `0500099999` are accepted.
 
 Start them next to a **test copy** of the platform, never the real one:
-`docker compose -f docker-compose.yml -f docker-compose.mocks.yml up -d --build --wait`
+`docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.mocks.yml up -d --build --wait`
+
+On Coolify they run in the test site: see [docs/DEPLOY.md](../../docs/DEPLOY.md).
 
 - `GET http://localhost:8092/` lists all results below
 - `GET http://localhost:8092/log` shows who was "called" or "emailed"

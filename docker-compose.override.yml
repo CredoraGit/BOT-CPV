@@ -1,0 +1,5 @@
+# Only on this computer. Docker Compose reads this file by itself; Coolify does not use it.
+services:
+  web:
+    # Reachable from this computer only.
+    ports: ["127.0.0.1:${WEB_PORT:-8090}:8080"]

@@ -2,7 +2,9 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 14 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA, dashboard, CPV report, deletion after 90 days, backups). Not ready to put online yet.
+**Progress:** step 15 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA, dashboard, CPV report, deletion after 90 days, backups, test site on Coolify). Not connected to the real vendors yet: that is step 16.
+
+**On the server:** see [docs/DEPLOY.md](docs/DEPLOY.md). The rest of this file describes the platform on this computer.
 
 ## Start it
 
@@ -30,6 +32,10 @@ Stop it with `docker compose stop`. Your data is kept.
 | `worker` | Moves cases along: DNC check, then the bot call |
 | `postgres` | Database |
 | `migrate` | Updates the database structure at start, then exits. "Exited (0)" is normal |
+| `backup` | Makes and tests the nightly backup |
+| `mocks` | Practice DNC, bot and email services. Only on the test site and in test copies |
+
+`docker-compose.override.yml` opens port 8090 on this computer only. Coolify does not use it. `docker-compose.test-site.yml` is made by `python scripts/test_site.py`: run it after changing `docker-compose.yml` or `docker-compose.mocks.yml`.
 
 `/health` returns `ok`, `degraded` (worker stopped) or `down` with status 503 (database unreachable).
 
@@ -179,7 +185,7 @@ The dashboard shows open cases from day 80 as **Deleted soon**. Cases that only 
 
 ## Backups
 
-The `backup` container makes an encrypted backup every night at 02:00 (Dubai), or as soon as the server is on again. **Each one is tested by restoring it into a temporary database.** Backups are kept for 30 days in `BACKUP_FOLDER`.
+The `backup` container makes an encrypted backup every night at 02:00 (Dubai), or as soon as the server is on again. **Each one is tested by restoring it into a temporary database.** Backups are kept for 30 days in the folder `backups`.
 
 **You have to do two things yourself:**
 
@@ -200,7 +206,7 @@ If there was no good backup for 26 hours, Admins see it on the dashboard and IT 
 2. `docker compose exec backup python -m app.backup restore FILE`, with a name from the list
 3. `docker compose up -d`
 
-On a new server: put back `.env`, copy the file into `BACKUP_FOLDER`, run `docker compose up -d --build --wait`, then the three steps.
+On a new server: put back `.env`, copy the file into the folder `backups`, run `docker compose up -d --build --wait`, then the three steps.
 
 - Everything after the backup is lost. Cases that arrived later must be sent again from Power Automate.
 - Open cases are stopped and shown as tech errors, because their customers may have been called after the backup was made. An Admin lets them continue.
