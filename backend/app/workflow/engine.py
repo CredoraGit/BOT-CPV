@@ -26,6 +26,7 @@ from app.models import (
     Case,
     CaseStatus,
     CpvMaster,
+    Disposition,
     DncCheck,
     DncResult,
     EmailAttempt,
@@ -47,6 +48,8 @@ CLAIM_TIME = timedelta(minutes=5)
 # Waiting times after a failed DNC check. After the last one the case becomes a tech error.
 DNC_RETRIES = (timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=5))
 BUSY_WAIT = timedelta(seconds=15)
+# A callback outside calling hours must happen close to the time the customer asked for (A23).
+CALLBACK_WINDOW = timedelta(minutes=30)
 WAITING_FOR_SETTINGS = (CaseStatus.DNC_CHECK, CaseStatus.BOT_CALL_QUEUED)
 
 
@@ -86,6 +89,7 @@ def run(db: Session, claimed: Claim) -> None:
         CaseStatus.BOT_CALL_QUEUED: _call,
         CaseStatus.BOT_CALL_IN_PROGRESS: _no_result,
         CaseStatus.CPV_CALL_FAILED: _retry,
+        CaseStatus.CALLBACK_SCHEDULED: _callback_due,
         CaseStatus.EMAIL_CPV_QUEUED: _send_email,
     }
     action = actions.get(CaseStatus(case.status))
@@ -243,12 +247,19 @@ def _call(db: Session, case: Case) -> None:
     if missing_settings(process, master):
         case.next_action_at = None
         return
+    callback = callback_asked(db, case)
+    if callback is not None and now < callback.callback_at:
+        # Never earlier than the customer asked, also after an Admin restarted the case.
+        case.next_action_at = callback.callback_at
+        return
     opening = next_opening(process, now)
-    if opening != now:
+    # The customer's request counts as consent to a call outside calling hours (plan, D19).
+    customer_time = callback is not None and now <= callback.callback_at + CALLBACK_WINDOW
+    if opening != now and not customer_time:
         case.next_action_at = opening
         return
 
-    if calls_made(db, case) >= 1 + process.retry_count:
+    if calls_made(db, case) >= call_limit(db, case, process):
         _queue(case, CaseStatus.EMAIL_CPV_QUEUED)
         return
     if _number_is_busy(db, case):
@@ -274,7 +285,8 @@ def _call(db: Session, case: Case) -> None:
         _use_dnc(case, result)
         if case.status != CaseStatus.BOT_CALL_QUEUED:
             return
-    _place_call(db, case, process, master)
+    extra = {"callback": True, "outside_hours": opening != now} if callback else {}
+    _place_call(db, case, process, master, extra)
 
 
 def _attempts(case: Case) -> Select:
@@ -291,9 +303,35 @@ def calls_made(db: Session, case: Case) -> int:
     return db.scalar(_attempts(case).where(BotCallAttempt.state != AttemptState.NOT_PLACED))
 
 
+def callback_asked(db: Session, case: Case) -> BotCallAttempt | None:
+    """The last call of this round, if on it the customer asked to be called again."""
+    last = db.scalar(
+        select(BotCallAttempt)
+        .where(
+            BotCallAttempt.case_id == case.id,
+            BotCallAttempt.round_no == case.round_no,
+            BotCallAttempt.state != AttemptState.NOT_PLACED,
+        )
+        .order_by(BotCallAttempt.attempt_no.desc())
+        .limit(1)
+    )
+    asked = last is not None and last.disposition == Disposition.CALLBACK and last.callback_at
+    return last if asked else None
+
+
+def call_limit(db: Session, case: Case, process: Process) -> int:
+    """Calls allowed in this round. A callback asked on the last call is still made (plan, D21)."""
+    return 1 + process.retry_count + (1 if callback_asked(db, case) else 0)
+
+
 def _retry(db: Session, case: Case) -> None:
     """The retry gap is over. Hours, limit and DNC are checked again before the call."""
     _queue(case, CaseStatus.BOT_CALL_QUEUED)
+
+
+def _callback_due(db: Session, case: Case) -> None:
+    """The time the customer asked for. Every rule but hours and limit is checked again."""
+    _queue(case, CaseStatus.BOT_CALL_QUEUED, {"callback": True})
 
 
 def _number_is_busy(db: Session, case: Case) -> bool:
@@ -332,12 +370,13 @@ def _wait_for_free_slot(db: Session, case: Case) -> None:
     )
 
 
-def _place_call(db: Session, case: Case, process: Process, master: CpvMaster) -> None:
+def _place_call(db: Session, case: Case, process: Process, master: CpvMaster, extra: dict) -> None:
     def value(field_name: str | None) -> str:
         return case.field_values.get(field_name, "") if field_name else ""
 
     name_field = next(f.name for f in master.fields if f.field_type == FieldType.CUSTOMER_NAME)
     request = bot.CallRequest(
+        case_id=case.number,
         mobile=case.mobile,
         customer_name=value(name_field),
         card_name=value(master.bot_card_name_field),
@@ -356,6 +395,7 @@ def _place_call(db: Session, case: Case, process: Process, master: CpvMaster) ->
         mobile_fingerprint=case.mobile_fingerprint,
         state=AttemptState.REQUESTING,
         requested_at=clock.now(),
+        customer_requested=bool(extra),
     )
     try:
         with db.begin_nested():
@@ -364,7 +404,8 @@ def _place_call(db: Session, case: Case, process: Process, master: CpvMaster) ->
         # Another process has just started a call to this number.
         case.next_action_at = clock.now() + BUSY_WAIT
         return
-    move(case, CaseStatus.BOT_CALL_IN_PROGRESS, SYSTEM, details={"attempt": attempt_no})
+    details = {"attempt": attempt_no, **extra}
+    move(case, CaseStatus.BOT_CALL_IN_PROGRESS, SYSTEM, details=details)
     case.next_action_at = clock.now() + CLAIM_TIME
     # Saved before the request is sent: whatever happens now, this call is never repeated.
     db.commit()

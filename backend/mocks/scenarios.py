@@ -30,6 +30,9 @@ class Bot(StrEnum):
     NOT_LISTED = "Success, but our number is missing from the answer"
     UNKNOWN_RESULT = "Result with an unknown disposition"
     REFUSED = "Request refused, no call"
+    CALLBACK = "Customer asks for a callback, verified at the callback"
+    CALLBACK_ALWAYS = "Customer asks for a callback at every call"
+    CALLBACK_EVENING = "Customer asks for a callback at 20:00, verified at the callback"
 
 
 class Email(StrEnum):
@@ -68,6 +71,9 @@ NUMBERS: dict[str, tuple[Dnc, Bot]] = {
     "20": (Dnc.NOT_LISTED, Bot.NOT_LISTED),
     "21": (Dnc.NOT_LISTED, Bot.UNKNOWN_RESULT),
     "22": (Dnc.NOT_LISTED, Bot.REFUSED),
+    "23": (Dnc.NOT_LISTED, Bot.CALLBACK),
+    "24": (Dnc.NOT_LISTED, Bot.CALLBACK_ALWAYS),
+    "25": (Dnc.NOT_LISTED, Bot.CALLBACK_EVENING),
 }
 
 # Word before the @, e.g. bounced@example.com. Every other address: verified.

@@ -32,6 +32,9 @@ On Coolify they run in the test site: see [docs/DEPLOY.md](../../docs/DEPLOY.md)
 | 19 | Not on DNC | No answer to the request, but the customer is called |
 | 20 | Not on DNC | Success, but our number is missing from the answer |
 | 21 | Not on DNC | Result with an unknown disposition |
+| 23 | Not on DNC | Call Back in 5 minutes (`MOCK_CALLBACK_MINUTES`), verified at the callback |
+| 24 | Not on DNC | Call Back at every call |
+| 25 | Not on DNC | Call Back at 20:00 Dubai time, verified at the callback |
 
 ## The word before the @ chooses the email result
 
@@ -49,4 +52,5 @@ Create a key in the test copy with `create-api-key` (choose 2), then set these b
 ## What is real and what is a draft
 
 - From the vendors' samples: the DNC token request and check, its three answers, and the bot's request and success answer.
-- Draft until the vendors send samples: the bot result sent to us, all error answers, and the email results.
+- The bot result follows `docs/BOT_RESULT_API.md` version 2.1: it returns the `case_id` from BulkSend, the vendor's disposition words, no call outcome and no call time.
+- Draft until the vendors send samples: all error answers, and the email results.

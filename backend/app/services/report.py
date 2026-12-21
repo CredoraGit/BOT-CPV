@@ -29,6 +29,7 @@ from app.models import (
     FieldType,
     ReviewReason,
 )
+from app.models import Disposition as DispositionWord
 from app.services.access import Access
 from app.services.case_search import matches
 from app.services.daily_stats import PLACED, starts_at
@@ -41,9 +42,19 @@ ATTEMPTS = 3
 CHUNK = 1000
 
 Dnc = Literal["Clear", "DNC hit", "No data", "Check off", "Not checked"]
-Call = Literal["Connected", "No answer", "Busy", "No result", "Not called", "Queued", "Bot calling"]
+Call = Literal[
+    "Connected",
+    "No answer",
+    "Busy",
+    "Not successful",
+    "Call back",
+    "No result",
+    "Not called",
+    "Queued",
+    "Bot calling",
+]
 Disposition = Literal[
-    "Verification success", "Verification failed", "Call not successful", "Tech error"
+    "Verification success", "Verification failed", "Call back", "Call not successful", "Tech error"
 ]
 Email = Literal["Not sent", "Sent", "Failed"]
 
@@ -52,6 +63,24 @@ OUTCOMES = {
     CallOutcome.NO_ANSWER: "No answer",
     CallOutcome.BUSY: "Busy",
 }
+# Until the dialer sends outcomes (plan, D18), the disposition says how the call went.
+WITHOUT_OUTCOME = {
+    DispositionWord.CALLBACK: "Call back",
+    DispositionWord.SUCCESS: "Connected",
+    DispositionWord.FAILED: "Connected",
+    DispositionWord.NOT_SUCCESSFUL: "Not successful",
+}
+
+
+def call_label(state: str, outcome: str | None, disposition: str | None) -> str:
+    """The same words as the Call status column, for one attempt."""
+    if state in OPEN_STATES:
+        return "In progress"
+    if outcome in OUTCOMES:
+        return OUTCOMES[CallOutcome(outcome)]
+    if disposition == DispositionWord.CALLBACK:
+        return "Call back"
+    return WITHOUT_OUTCOME.get(disposition, "No result") if outcome is None else "No result"
 
 
 @dataclass(frozen=True)
@@ -137,7 +166,7 @@ class Report:
     def _cases(self) -> Subquery:
         """The id and the words of every case that matches."""
         last = (
-            select(BotCallAttempt.state, BotCallAttempt.call_outcome)
+            select(BotCallAttempt.state, BotCallAttempt.call_outcome, BotCallAttempt.disposition)
             .where(
                 BotCallAttempt.case_id == Case.id, BotCallAttempt.round_no == Case.round_no, PLACED
             )
@@ -167,6 +196,11 @@ class Report:
         call = case(
             (last.c.state.in_(OPEN_STATES), "Bot calling"),
             *((last.c.call_outcome == outcome, label) for outcome, label in OUTCOMES.items()),
+            (last.c.disposition == DispositionWord.CALLBACK, "Call back"),
+            *(
+                (last.c.call_outcome.is_(None) & (last.c.disposition == word), label)
+                for word, label in WITHOUT_OUTCOME.items()
+            ),
             (last.c.state.is_not(None), "No result"),
             (Case.status.in_((S.RECEIVED, S.DNC_CHECK, S.BOT_CALL_QUEUED)), "Queued"),
             else_="Not called",
@@ -175,6 +209,7 @@ class Report:
             (Case.status == S.TECH_ERROR, "Tech error"),
             (Case.status == S.CPV_SUCCESS, "Verification success"),
             (Case.review_reason == ReviewReason.CPV_FAILED, "Verification failed"),
+            (Case.status == S.CALLBACK_SCHEDULED, "Call back"),
             # Any other finished call, also when the next step already started.
             (
                 (last.c.state == AttemptState.DONE) | last.c.call_outcome.is_not(None),
@@ -282,7 +317,8 @@ class Report:
                 continue
             master = self.masters[detail.cpv_master_id]
             calls = attempts[row.id]
-            if detail.status == S.CPV_CALL_FAILED and detail.next_action_at:
+            waiting = (S.CPV_CALL_FAILED, S.CALLBACK_SCHEDULED)
+            if detail.status in waiting and detail.next_action_at:
                 calls = [*calls, Attempt(detail.next_action_at, SCHEDULED)]
             lines.append(
                 Line(
@@ -315,15 +351,15 @@ class Report:
                 BotCallAttempt.requested_at,
                 BotCallAttempt.state,
                 BotCallAttempt.call_outcome,
+                BotCallAttempt.disposition,
             )
             .join(Case, Case.id == BotCallAttempt.case_id)
             .where(Case.id.in_(ids), BotCallAttempt.round_no == Case.round_no, PLACED)
             .order_by(BotCallAttempt.case_id, BotCallAttempt.attempt_no)
         )
         result = defaultdict(list)
-        for case_id, at, state, outcome in self.db.execute(query):
-            label = "In progress" if state in OPEN_STATES else OUTCOMES.get(outcome, "No result")
-            result[case_id].append(Attempt(at, label))
+        for case_id, at, state, outcome, disposition in self.db.execute(query):
+            result[case_id].append(Attempt(at, call_label(state, outcome, disposition)))
         return result
 
     # --- Columns with case fields ---

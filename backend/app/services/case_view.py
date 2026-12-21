@@ -17,7 +17,9 @@ from app.models import (
     CaseEvent,
     CaseStatus,
     CpvMaster,
+    Disposition,
     FieldType,
+    Process,
     ReviewReason,
     Transcript,
 )
@@ -25,6 +27,7 @@ from app.services.access import Access
 from app.services.case_history import describe, notes
 from app.services.case_search import matches
 from app.services.retention import deleted_soon
+from app.workflow.calling_hours import next_opening
 
 S = CaseStatus
 PAGE_SIZE = 50
@@ -35,6 +38,7 @@ IN_PROGRESS = (
     S.BOT_CALL_QUEUED,
     S.BOT_CALL_IN_PROGRESS,
     S.CPV_CALL_FAILED,
+    S.CALLBACK_SCHEDULED,
     S.EMAIL_CPV_QUEUED,
     S.EMAIL_CPV_SENT,
 )
@@ -46,6 +50,7 @@ FILTERS: dict[str, Sequence[CaseStatus]] = {
     "success": VERIFIED,
     "review": (S.MANUAL_REVIEW,),
     "retry": (S.CPV_CALL_FAILED,),
+    "callback": (S.CALLBACK_SCHEDULED,),
     "email": (S.EMAIL_CPV_QUEUED, S.EMAIL_CPV_SENT),
     "tech": (S.TECH_ERROR,),
 }
@@ -57,6 +62,7 @@ LABELS = {
     S.BOT_CALL_QUEUED: ("Queued", "info"),
     S.BOT_CALL_IN_PROGRESS: ("Bot calling", "info"),
     S.CPV_CALL_FAILED: ("Call failed — retry", "brand"),
+    S.CALLBACK_SCHEDULED: ("Callback", "callback"),
     S.EMAIL_CPV_QUEUED: ("Email CPV queued", "info"),
     S.EMAIL_CPV_SENT: ("Email CPV sent", "info"),
     S.TECH_ERROR: ("Tech error", "danger"),
@@ -116,9 +122,17 @@ def statuses(db: Session, cases: Sequence[Case], masters: dict[int, CpvMaster]) 
         label, tone = LABELS[CaseStatus(case.status)]
         if case.status == S.CPV_CALL_FAILED:
             label += f" {calls.get(case.id, 1)}/{masters[case.cpv_master_id].process.retry_count}"
+        if case.status == S.CALLBACK_SCHEDULED and case.next_action_at:
+            label += f" · {short_time(case.next_action_at)}"
         return Status(label, tone)
 
     return [status(case) for case in cases]
+
+
+def short_time(at: datetime) -> str:
+    """Such as "22 Dec 16:00", in Dubai time."""
+    at = at.astimezone(clock.GST)
+    return f"{at.day} {at:%b %H:%M}"
 
 
 def value_of(case: Case, master: CpvMaster, type_: FieldType, access: Access) -> str:
@@ -209,6 +223,41 @@ class HistoryLine:
     comment: str | None
 
 
+@dataclass(frozen=True)
+class CallLine:
+    number: int
+    at: datetime
+    result: str
+    tag: str
+    tone: str
+
+
+@dataclass(frozen=True)
+class Calls:
+    """The calls of the current round, and a planned callback (plan, section 2.11)."""
+
+    lines: list[CallLine]
+    retries: str
+
+
+@dataclass(frozen=True)
+class Callback:
+    at: datetime
+    note: str | None
+    outside_hours: bool
+
+
+# Without the dialer's outcome (plan, D18) a call is only "not successful".
+OUTCOME_TAGS = {"CONNECTED": "Answered", "NO_ANSWER": "No answer", "BUSY": "Busy"}
+STATE_TAGS = {
+    AttemptState.REQUESTING: ("Calling", "info"),
+    AttemptState.WAITING: ("Calling", "info"),
+    AttemptState.UNCERTAIN: ("No result", "neutral"),
+    AttemptState.NO_RESULT: ("No result", "neutral"),
+    AttemptState.NOT_PLACED: ("Not placed", "neutral"),
+}
+
+
 class CaseView:
     """One case as this person may see it."""
 
@@ -247,6 +296,69 @@ class CaseView:
         ).first()
         reason, transcript = found or (None, None)
         return self.redact(reason), self.redact(transcript)
+
+    def _round(self) -> list[BotCallAttempt]:
+        return list(
+            self.db.scalars(
+                select(BotCallAttempt)
+                .where(
+                    BotCallAttempt.case_id == self.case.id,
+                    BotCallAttempt.round_no == self.case.round_no,
+                )
+                .order_by(BotCallAttempt.attempt_no)
+            )
+        )
+
+    def _call_line(self, attempt: BotCallAttempt) -> CallLine:
+        asked = " (customer's request)" if attempt.customer_requested else ""
+        match attempt.disposition:
+            case _ if attempt.result_at is None or attempt.disposition is None:
+                unclear = ("Not understood", "danger")
+                tag, tone = STATE_TAGS.get(AttemptState(attempt.state), unclear)
+                result = "Waiting for the result" if tag == "Calling" else "No usable result"
+            case Disposition.SUCCESS:
+                tag, tone, result = "Verified", "success", "Customer verified"
+            case Disposition.FAILED:
+                tag, tone = "Verification failed", "danger"
+                result = self.redact(attempt.failure_reason) or "Verification failed"
+            case Disposition.CALLBACK:
+                tag, tone = "Call back", "callback"
+                result = f"Customer asked to be called on {short_time(attempt.callback_at)}"
+            case _:
+                tag = OUTCOME_TAGS.get(attempt.call_outcome or "", "Not successful")
+                tone, result = "warning", "Call Not Success"
+        return CallLine(attempt.attempt_no, attempt.requested_at, result + asked, tag, tone)
+
+    def calls(self, process: Process) -> Calls:
+        attempts = self._round()
+        lines = [self._call_line(attempt) for attempt in attempts]
+        callback = self.callback(process)
+        if callback is not None:
+            lines.append(
+                CallLine(
+                    len(attempts) + 1,
+                    callback.at,
+                    "Callback at the customer's request",
+                    "Planned",
+                    "info",
+                )
+            )
+        made = sum(1 for a in attempts if a.state != AttemptState.NOT_PLACED)
+        used, allowed = max(made - 1, 0), process.retry_count
+        retries = f"Retries used: {min(used, allowed)} of {allowed}"
+        if used > allowed:
+            retries += " · one extra call for a callback"
+        return Calls(lines, retries)
+
+    def callback(self, process: Process) -> Callback | None:
+        """The callback the case is waiting for."""
+        if self.case.status != S.CALLBACK_SCHEDULED:
+            return None
+        asked = next((a for a in reversed(self._round()) if a.callback_at), None)
+        if asked is None:
+            return None
+        outside = next_opening(process, asked.callback_at) != asked.callback_at
+        return Callback(asked.callback_at, self.redact(asked.callback_note), outside)
 
     def history(self) -> list[HistoryLine]:
         """The newest first."""

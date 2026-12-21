@@ -17,9 +17,12 @@ ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
         S.CPV_CALL_FAILED,
         S.MANUAL_REVIEW,
         S.EMAIL_CPV_QUEUED,
+        S.CALLBACK_SCHEDULED,
         S.TECH_ERROR,
     },
     S.CPV_CALL_FAILED: {S.BOT_CALL_QUEUED, S.TECH_ERROR},
+    # At the time the customer asked for (plan, section 2.11).
+    S.CALLBACK_SCHEDULED: {S.BOT_CALL_QUEUED, S.TECH_ERROR},
     S.EMAIL_CPV_QUEUED: {S.EMAIL_CPV_SENT, S.MANUAL_REVIEW, S.TECH_ERROR},
     # Corrected and re-initiated by a person.
     S.MANUAL_REVIEW: {S.DNC_CHECK, S.BOT_CALL_QUEUED},
@@ -30,6 +33,7 @@ ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
         S.EMAIL_CPV_QUEUED,
         S.CPV_SUCCESS,
         S.CPV_CALL_FAILED,
+        S.CALLBACK_SCHEDULED,
         S.MANUAL_REVIEW,
     },
 }

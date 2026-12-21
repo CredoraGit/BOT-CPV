@@ -51,6 +51,7 @@ GROUPS: dict[str, tuple[CaseStatus, ...]] = {
         S.BOT_CALL_QUEUED,
         S.BOT_CALL_IN_PROGRESS,
         S.CPV_CALL_FAILED,
+        S.CALLBACK_SCHEDULED,
     ),
     "review": (S.MANUAL_REVIEW,),
     "email": (S.EMAIL_CPV_QUEUED, S.EMAIL_CPV_SENT),
@@ -315,6 +316,20 @@ def attention(db: Session, processes: Sequence[Process], is_admin: bool) -> list
         master, _, reason = tech[0]
         text = REASONS.get(reason, reason) + most_in(master)
         result.append(Attention("tech", sum(row[1] for row in tech), text, master))
+    callbacks = waiting(S.CALLBACK_SCHEDULED)
+    if callbacks:
+        first = db.scalar(
+            select(func.min(Case.next_action_at)).where(
+                Case.cpv_master_id.in_(names), Case.status == S.CALLBACK_SCHEDULED
+            )
+        )
+        text = "Customer asked for a later call"
+        if first is not None:
+            at = first.astimezone(clock.GST)
+            day = "today" if at.date() == today() else f"{at.day} {at:%b}"
+            text += f" · next {day} {at:%H:%M}"
+        master = callbacks[0][0]
+        result.append(Attention("callback", sum(row[1] for row in callbacks), text, master))
     queued = _queued(db, processes)
     if queued:
         result.append(queued)

@@ -177,3 +177,27 @@
 .tone-danger {
   background: var(--color-danger);
 }
+.tone-callback {
+  background: #4b2385;
+}
+
+/* The calls of a case (plan v2.4). */
+.call-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+.call-list li {
+  display: grid;
+  grid-template-columns: 22px auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.call-list li + li {
+  border-top: 1px solid var(--color-line);
+}

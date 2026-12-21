@@ -376,3 +376,42 @@ def test_overview_figures(world, act, vendor):
     world.clock.move(days=1)
     figures = act("user").get(f"{URL}/overview").json()["lanes"][0]["masters"][0]["figures"]
     assert (figures["received"], figures["to_review"]) == (0, 1)
+
+
+# --- Callbacks and the calls of a case (plan v2.4) -------------------------------------------
+
+
+def test_callback_on_screen(world, act, vendor, db):
+    mask_fields(world, "Card")
+    case_id = called(world)
+    asked = "2030-01-03T16:00:00+04:00"
+    vendor(
+        case_id,
+        called_at=None,
+        disposition="Call Back",
+        callback_at=asked,
+        callback_note="Call after Platinum arrives",
+    )
+    client = act("user")
+    rows = client.post(f"{URL}/search", json={"text": "", "filter": "callback"}).json()["cases"]
+    assert [(r["id"], r["status"]["label"]) for r in rows] == [(case_id, "Callback · 3 Jan 16:00")]
+    assert rows[0]["status"]["tone"] == "callback"
+    shown = client.get(f"{URL}/{case_id}").json()
+    assert shown["callback"]["outside_hours"] is False
+    # A masked value said by the customer stays hidden.
+    assert "Platinum" not in shown["callback"]["note"]
+    assert [(line["number"], line["tag"]) for line in shown["calls"]["lines"]] == [
+        (1, "Call back"),
+        (2, "Planned"),
+    ]
+    assert shown["calls"]["lines"][0]["result"] == "Customer asked to be called on 3 Jan 16:00"
+    assert shown["calls"]["retries"] == "Retries used: 0 of 2"
+
+
+def test_calls_without_outcome_are_not_successful(world, act, vendor):
+    case_id = called(world)
+    vendor(case_id, called_at=None, disposition="Call Not Success")
+    lines = act("admin").get(f"{URL}/{case_id}").json()["calls"]["lines"]
+    assert [(line["tag"], line["result"]) for line in lines] == [
+        ("Not successful", "Call Not Success")
+    ]

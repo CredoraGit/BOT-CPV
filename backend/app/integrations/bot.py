@@ -11,6 +11,8 @@ from app.models import Api, AttemptState
 
 @dataclass(frozen=True)
 class CallRequest:
+    # Our case number, CPV-10001. The vendor sends it back with the result (plan, D23).
+    case_id: str
     # Written as +971501234567.
     mobile: str
     customer_name: str
@@ -39,6 +41,7 @@ def start_call(call: CallRequest) -> CallAnswer:
     body = {
         "data": [
             {
+                "case_id": call.case_id,
                 "customer_number": number,
                 "customer_name": call.customer_name,
                 "card_name": call.card_name,

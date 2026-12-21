@@ -371,3 +371,22 @@ def test_texts_never_become_formulas():
     assert [cell.value for cell in cells] == ["=1+1", *texts[:4], "badtext"]
     assert {cell.data_type for cell in cells} == {"s"}
     assert all(cell.quotePrefix for cell in cells)
+
+
+def test_pending_callbacks_need_attention(world, admin):
+    first = put(world, "CALLBACK_SCHEDULED")
+    put(world, "CALLBACK_SCHEDULED")
+    world.db.execute(
+        update(Case).where(Case.id == first).values(next_action_at=clock.now() + timedelta(hours=4))
+    )
+    world.db.commit()
+    attention = show(admin)["attention"]
+    assert attention == [
+        {
+            "kind": "callback",
+            "count": 2,
+            "text": "Customer asked for a later call · next today 16:00",
+            "master_id": world.master.id,
+        }
+    ]
+    assert totals(show(admin)) == {"received": 2, "progress": 2}

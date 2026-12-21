@@ -26,7 +26,7 @@ from app.models import (
 )
 from app.services.audit import Actor, AuditAction, record
 from app.services.auth import actor_of
-from app.workflow.engine import calls_made, tech_error
+from app.workflow.engine import call_limit, calls_made, tech_error
 from app.workflow.results import apply_result, is_clear
 from app.workflow.status import move
 
@@ -77,6 +77,7 @@ AFTER_RESTORE = {
     CaseStatus.DNC_CHECK: "DNC_RESTORED",
     CaseStatus.BOT_CALL_QUEUED: "BOT_RESTORED",
     CaseStatus.CPV_CALL_FAILED: "BOT_RESTORED",
+    CaseStatus.CALLBACK_SCHEDULED: "BOT_RESTORED",
     # Its result may have arrived after the backup was made.
     CaseStatus.BOT_CALL_IN_PROGRESS: "BOT_NO_RESULT",
     CaseStatus.EMAIL_CPV_QUEUED: "EMAIL_RESTORED",
@@ -226,7 +227,7 @@ def _next_step(db: Session, case: Case) -> CaseStatus:
     if api == FailedApi.DNC:
         return CaseStatus.DNC_CHECK
     process = db.get_one(Process, case.process_id)
-    if api == FailedApi.BOT and calls_made(db, case) < 1 + process.retry_count:
+    if api == FailedApi.BOT and calls_made(db, case) < call_limit(db, case, process):
         return CaseStatus.BOT_CALL_QUEUED
     return CaseStatus.EMAIL_CPV_QUEUED
 

@@ -46,6 +46,14 @@ const CASE = {
     { name: 'Mobile', value: '•••••• 4821', masked: true, editable: false },
     { name: 'Product', value: 'Platinum', masked: false, editable: true },
   ],
+  calls: {
+    lines: [
+      { number: 1, at: ROW.updated_at, result: 'Call Not Success', tag: 'Not successful', tone: 'warning' },
+      { number: 2, at: ROW.updated_at, result: 'Date of birth did not match.', tag: 'Verification failed', tone: 'danger' },
+    ],
+    retries: 'Retries used: 1 of 2',
+  },
+  callback: null,
   transcript: 'Bot: Hello',
   history: [
     {
@@ -185,5 +193,43 @@ describe('Cases', () => {
     expect(shortTime('2026-12-17T06:18:00Z', now)).toBe('10:18');
     expect(shortTime('2026-12-16T21:30:00Z', now)).toBe('01:30');
     expect(shortTime('2026-12-16T06:18:00Z', now)).toBe('16 Dec, 10:18');
+  });
+});
+
+describe('Customer callbacks', () => {
+  const CALLBACK = {
+    ...CASE,
+    status: { label: 'Callback · 22 Dec 16:00', tone: 'callback' },
+    in_review: false,
+    failure_reason: null,
+    calls: {
+      lines: [
+        { number: 1, at: ROW.updated_at, result: 'Customer asked to be called on 22 Dec 16:00', tag: 'Call back', tone: 'callback' },
+        { number: 2, at: '2026-12-22T12:00:00Z', result: "Callback at the customer's request", tag: 'Planned', tone: 'info' },
+      ],
+      retries: 'Retries used: 0 of 2',
+    },
+    callback: { at: '2026-12-22T12:00:00Z', note: 'Driving', outside_hours: true },
+  };
+
+  it('shows the time asked, the note and the calls', async () => {
+    server({ 'GET /cases/10422': CALLBACK });
+    open(`${PATH}/10422`);
+    const note = await screen.findByRole('note');
+    expect(note.textContent).toContain('Callback scheduled: Tue, 22 Dec 2026, 16:00');
+    expect(note.textContent).toContain('“Driving”');
+    expect(note.textContent).toContain('outside calling hours');
+    expect(screen.getByText('Planned')).toBeTruthy();
+    expect(screen.getByText('Retries used: 0 of 2')).toBeTruthy();
+  });
+
+  it('has a filter for callbacks', async () => {
+    const calls = server();
+    open(PATH);
+    await userEvent.click(await screen.findByRole('button', { name: 'Callback' }));
+    await waitFor(() => {
+      const search = calls.filter((call) => call.key === 'POST /cases/search').at(-1)!;
+      expect((search.body as { filter: string }).filter).toBe('callback');
+    });
   });
 });

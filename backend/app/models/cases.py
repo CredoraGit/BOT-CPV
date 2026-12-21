@@ -35,6 +35,8 @@ class CaseStatus(StrEnum):
     TECH_ERROR = "TECH_ERROR"
     CPV_SUCCESS = "CPV_SUCCESS"
     EMAIL_CPV_SUCCESS = "EMAIL_CPV_SUCCESS"
+    # The customer asked to be called at another time (plan, section 2.11).
+    CALLBACK_SCHEDULED = "CALLBACK_SCHEDULED"
 
 
 class ReviewReason(StrEnum):

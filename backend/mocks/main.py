@@ -11,7 +11,7 @@ import threading
 import time
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 from urllib.parse import parse_qs
 
@@ -44,6 +44,8 @@ class Settings:
     result_seconds: float = float(os.environ.get("RESULT_SECONDS", "2"))
     late_seconds: float = float(os.environ.get("LATE_SECONDS", "30"))
     timeout_seconds: float = float(os.environ.get("TIMEOUT_SECONDS", "60"))
+    # How far ahead a customer asks to be called back.
+    callback_minutes: float = float(os.environ.get("CALLBACK_MINUTES", "5"))
 
 
 @dataclass
@@ -185,6 +187,7 @@ def _dnc_detail(number: object) -> dict[str, Any]:
 # --- Bot: calling system ---------------------------------------------------------------------
 
 CUSTOMER_FIELDS = {
+    "case_id",
     "customer_number",
     "customer_name",
     "card_name",
@@ -194,14 +197,27 @@ CUSTOMER_FIELDS = {
     "dialed",
 }
 
-# Call outcome, disposition, reason, seconds.
+# Disposition in the vendor's words (docs/BOT_RESULT_API.md, version 2), reason, seconds.
+# Like the vendor, no call outcome and no call time (plan, D18).
 BOT_RESULTS = {
-    Bot.FAILED: ("CONNECTED", "FAILED", "Customer did not confirm the application", 41),
-    Bot.NO_ANSWER: ("NO_ANSWER", "NOT_SUCCESSFUL", "", 0),
-    Bot.BUSY: ("BUSY", "NOT_SUCCESSFUL", "", 0),
-    Bot.UNKNOWN_RESULT: ("CONNECTED", "SOMETHING_NEW", "", 12),
+    Bot.FAILED: ("Verification Failed", "Customer did not confirm the application", 41),
+    Bot.NO_ANSWER: ("Call Not Success", "", 0),
+    Bot.BUSY: ("Call Not Success", "", 0),
+    Bot.UNKNOWN_RESULT: ("Something New", "", 12),
+    Bot.CALLBACK: ("Call Back", "", 30),
+    Bot.CALLBACK_ALWAYS: ("Call Back", "", 30),
+    Bot.CALLBACK_EVENING: ("Call Back", "", 30),
 }
-VERIFIED = ("CONNECTED", "SUCCESS", "", 95)
+VERIFIED = ("Verification Success", "", 95)
+DUBAI = timezone(timedelta(hours=4))
+
+
+def _callback_at(scenario: Bot) -> str:
+    now = datetime.now(DUBAI)
+    if scenario is Bot.CALLBACK_EVENING:
+        evening = now.replace(hour=20, minute=0, second=0, microsecond=0)
+        return (evening if evening > now else evening + timedelta(days=1)).isoformat()
+    return (now + timedelta(minutes=settings.callback_minutes)).isoformat()
 
 
 @app.post("/crm/Commonapi/BulkSend")
@@ -226,7 +242,7 @@ def bot_call(
         is_new = number not in memory.record_ids
         record_id = memory.record_ids.setdefault(number, str(234 + len(memory.record_ids)))
     remember("bot_call", request=body, record_id=record_id)
-    _plan_bot_result(scenario, number, record_id, call_no)
+    _plan_bot_result(scenario, number, str(body["data"][0]["case_id"]), call_no)
     if scenario is Bot.TIMEOUT:
         time.sleep(settings.timeout_seconds)
 
@@ -263,22 +279,26 @@ def _bot_problem(body: dict[str, Any]) -> str | None:
     return None
 
 
-def _plan_bot_result(scenario: Bot, number: str, record_id: str, call_no: int) -> None:
+def _plan_bot_result(scenario: Bot, number: str, case_id: str, call_no: int) -> None:
     if scenario in {Bot.NO_RESULT, Bot.NOT_LISTED}:
         return
     if scenario is Bot.SECOND_TIME and call_no == 1:
         scenario = Bot.NO_ANSWER
-    outcome, disposition, reason, seconds = BOT_RESULTS.get(scenario, VERIFIED)
-    result = {
-        "id": record_id,
+    if scenario in {Bot.CALLBACK, Bot.CALLBACK_EVENING} and call_no > 1:
+        scenario = Bot.VERIFIED
+    disposition, reason, seconds = BOT_RESULTS.get(scenario, VERIFIED)
+    result: dict[str, Any] = {
+        "case_id": case_id,
         "customer_number": f"0{number}",
-        "called_at": datetime.now(UTC).isoformat(),
-        "call_outcome": outcome,
         "disposition": disposition,
-        "failure_reason": reason,
         "duration_seconds": seconds,
         "transcript": "Bot: Hello, this is a practice call." if seconds else "",
     }
+    if reason:
+        result["failure_reason"] = reason
+    if disposition == "Call Back":
+        result["callback_at"] = _callback_at(scenario)
+        result["callback_note"] = "Practice: the customer is busy now"
     after = settings.late_seconds if scenario is Bot.LATE else settings.result_seconds
     for _ in range(2 if scenario is Bot.TWICE else 1):
         send_result("bot_result", settings.bot_result_url, settings.bot_result_key, result, after)

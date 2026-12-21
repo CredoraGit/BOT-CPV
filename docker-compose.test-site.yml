@@ -150,6 +150,7 @@ services:
       RESULT_SECONDS: ${MOCK_RESULT_SECONDS:-10}
       LATE_SECONDS: ${MOCK_LATE_SECONDS:-30}
       TIMEOUT_SECONDS: ${MOCK_TIMEOUT_SECONDS:-60}
+      CALLBACK_MINUTES: ${MOCK_CALLBACK_MINUTES:-5}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/', timeout=4)"]
       interval: 10s

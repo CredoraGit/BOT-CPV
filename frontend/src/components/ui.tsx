@@ -98,6 +98,8 @@ const TONES = {
   success: 'bg-success-soft text-success',
   warning: 'bg-warning-soft text-warning',
   danger: 'bg-danger-soft text-danger',
+  // A customer callback (plan v2.4). Not in the design system's tokens.
+  callback: 'bg-[#efe7fb] text-[#4b2385]',
 };
 
 export type Tone = keyof typeof TONES;

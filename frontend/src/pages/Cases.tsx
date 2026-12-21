@@ -12,6 +12,7 @@ const FILTERS = [
   ['success', 'Success'],
   ['review', 'Manual review'],
   ['retry', 'Retrying'],
+  ['callback', 'Callback'],
   ['email', 'Email CPV'],
   ['tech', 'Tech error'],
   ['expiring', 'Deleted soon'],

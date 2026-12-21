@@ -276,3 +276,20 @@ def test_values_never_become_formulas(world, act, db):
     assert (row["Card"], row["Agent"], row["Name"]) == (f"'{danger}", "' @SUM(A1)", "عمر")
     [row] = export(act("admin"), "xlsx")
     assert (row["Card"], row["Name"]) == (danger, "عمر")
+
+
+def test_words_without_call_outcome(world, vendor, act):
+    """Plan v2.4, D18: the vendor sends no outcome before phase 2."""
+    callback, not_successful = called(world, "11"), called(world, "12")
+    later = (clock.now() + timedelta(hours=2)).isoformat()
+    vendor(callback, called_at=None, disposition="Call Back", callback_at=later)
+    vendor(not_successful, called_at=None, disposition="Call Not Success")
+    page = show(act("admin"))
+    words = {line["id"]: (line["call"], line["disposition"]) for line in page["lines"]}
+    assert words == {
+        callback: ("Call back", "Call back"),
+        not_successful: ("Not successful", "Call not successful"),
+    }
+    attempts = {line["id"]: [a["result"] for a in line["attempts"]] for line in page["lines"]}
+    assert attempts[callback] == ["Call back", "Scheduled"]
+    assert show(act("admin"), call="Call back")["summary"]["cases"] == 1

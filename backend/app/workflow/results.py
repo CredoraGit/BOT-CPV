@@ -27,11 +27,13 @@ from app.models import (
 from app.services.api_clients import actor_of
 from app.services.audit import Actor
 from app.workflow.calling_hours import next_opening
-from app.workflow.engine import calls_made, lock_case, tech_error
+from app.workflow.engine import call_limit, calls_made, lock_case, tech_error
 from app.workflow.status import move
 
 # The clocks of two systems are never exactly the same.
 CLOCK_DIFFERENCE = timedelta(minutes=2)
+# Saved when the calling system sent an outcome we do not know.
+UNKNOWN_OUTCOME = "UNKNOWN"
 
 
 def receive(db: Session, client: ApiClient, result: BotResult) -> Case:
@@ -44,11 +46,12 @@ def receive(db: Session, client: ApiClient, result: BotResult) -> Case:
         raise RequestRefused(409, "The result of this call was already received.")
 
     attempt.result_at = clock.now()
-    attempt.vendor_record_id = result.record_id
-    attempt.call_outcome = result.outcome
+    attempt.call_outcome = result.outcome or (UNKNOWN_OUTCOME if result.sent_outcome else None)
     attempt.disposition = result.disposition
     attempt.failure_reason = result.failure_reason or None
     attempt.duration_seconds = result.duration_seconds
+    attempt.callback_at = result.callback_at
+    attempt.callback_note = result.callback_note or None
     if result.transcript:
         db.add(Transcript(bot_call_attempt_id=attempt.id, content=result.transcript))
 
@@ -62,36 +65,42 @@ def receive(db: Session, client: ApiClient, result: BotResult) -> Case:
 
 
 def _find_attempt(db: Session, client: ApiClient, result: BotResult) -> BotCallAttempt:
-    """The calling system cannot return our own attempt number (plan, D13).
+    """The vendor sends back our case number and the customer's number (plan, D23).
 
-    Its id belongs to the phone number, so the time of the call decides which call is meant.
+    A case has one open call at a time. Its calls are told apart by the time of the call;
+    without that time (plan, D18) it is the case's latest call.
     """
+    called_at = result.called_at or clock.now()
     longest = timedelta(minutes=get_settings().bot_result_minutes)
     attempts = db.scalars(
         select(BotCallAttempt).where(
+            BotCallAttempt.case_id == result.case_id,
             BotCallAttempt.mobile_fingerprint == fingerprint("mobile", result.mobile),
             BotCallAttempt.state != AttemptState.NOT_PLACED,
-            BotCallAttempt.requested_at >= result.called_at - longest,
-            BotCallAttempt.requested_at <= result.called_at + CLOCK_DIFFERENCE,
+            BotCallAttempt.requested_at >= called_at - longest,
+            BotCallAttempt.requested_at <= called_at + CLOCK_DIFFERENCE,
         )
     )
-    attempt = min(
-        attempts, key=lambda a: (abs(a.requested_at - result.called_at), -a.id), default=None
-    )
-    if (
-        attempt is None
-        or attempt.vendor_record_id not in (None, result.record_id)
-        or (client.allowed_process_ids and attempt.process_id not in client.allowed_process_ids)
+    attempt = min(attempts, key=lambda a: (abs(a.requested_at - called_at), -a.id), default=None)
+    if attempt is None or (
+        client.allowed_process_ids and attempt.process_id not in client.allowed_process_ids
     ):
-        raise RequestRefused(404, "We did not request a call with this id, number and time.")
+        raise RequestRefused(
+            404, "We have no call for this case_id and number waiting for a result."
+        )
     return attempt
 
 
 def is_clear(attempt: BotCallAttempt) -> bool:
-    """False for a word we do not know, or a contradiction such as "busy" and "verified"."""
-    if attempt.disposition == Disposition.NOT_SUCCESSFUL:
-        return attempt.call_outcome is not None
-    return attempt.disposition is not None and attempt.call_outcome == CallOutcome.CONNECTED
+    """False for a word we do not know, or a contradiction such as "busy" and "verified".
+
+    The outcome is optional until phase 2 (plan, D18).
+    """
+    if attempt.disposition is None or attempt.call_outcome == UNKNOWN_OUTCOME:
+        return False
+    if attempt.call_outcome is None or attempt.disposition == Disposition.NOT_SUCCESSFUL:
+        return True
+    return attempt.call_outcome == CallOutcome.CONNECTED
 
 
 def apply_result(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) -> None:
@@ -104,14 +113,33 @@ def apply_result(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor)
     elif attempt.disposition == Disposition.FAILED:
         reason = ReviewReason.CPV_FAILED
         move(case, CaseStatus.MANUAL_REVIEW, actor, reason=reason, details=details)
+    elif attempt.disposition == Disposition.CALLBACK:
+        _callback(db, case, attempt, actor)
     else:
         _retry_or_email(db, case, attempt, actor)
+
+
+def _callback(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) -> None:
+    """Plan, section 2.11: counts as a retry, and is honoured once over the limit (D20, D21)."""
+    process = db.get_one(Process, case.process_id, populate_existing=True)
+    db.flush()
+    made, allowed = calls_made(db, case), 1 + process.retry_count
+    details = {"attempt": attempt.attempt_no}
+    if made > allowed:
+        # Asked again on the one extra call (A24).
+        move(case, CaseStatus.EMAIL_CPV_QUEUED, actor, reason="CALLBACK_LIMIT", details=details)
+        case.next_action_at = clock.now()
+        return
+    # The callback is retry number `made`; above the process's retries it is the extra call.
+    details |= {"callback_at": attempt.callback_at.isoformat(), "retry": made, "of": allowed - 1}
+    move(case, CaseStatus.CALLBACK_SCHEDULED, actor, details=details)
+    case.next_action_at = attempt.callback_at
 
 
 def _retry_or_email(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) -> None:
     process = db.get_one(Process, case.process_id, populate_existing=True)
     db.flush()
-    retry = calls_made(db, case) < 1 + process.retry_count
+    retry = calls_made(db, case) < call_limit(db, case, process)
     to = CaseStatus.CPV_CALL_FAILED if retry else CaseStatus.EMAIL_CPV_QUEUED
     details = {"attempt": attempt.attempt_no}
     move(case, to, actor, reason=attempt.call_outcome, details=details)

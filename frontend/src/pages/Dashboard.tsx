@@ -212,6 +212,7 @@ function Verification({ data, caption }: { data: DashboardData; caption: string 
 const ATTENTION = {
   review: ['Manual review', 'review'],
   tech: ['Tech errors', 'tech'],
+  callback: ['Callbacks pending', 'progress'],
   queued: ['Queued', 'email'],
   expiring: ['Deleted soon', 'review'],
   backup: ['Backup', 'tech'],
@@ -282,7 +283,8 @@ const speed = (ms: number | null) => (ms === null ? '—' : ms < 1000 ? `${ms} m
 function Health({ data, scope, period }: { data: DashboardData; scope: string; period: string }) {
   const { connect_rate: connected, average_seconds: average, per_case: calls } = data.calls;
   const figures = [
-    [connected === null ? '–' : `${Math.round(connected * 100)}%`, 'Call connect rate'],
+    // The dialer sends no outcomes before phase 2 (plan, D18).
+    connected === null ? ['—', 'Connect rate · from phase 2'] : [`${Math.round(connected * 100)}%`, 'Call connect rate'],
     [duration(average), 'Avg bot call'],
     [calls === null ? '–' : calls.toFixed(1), 'Attempts per case'],
     [count(data.retries_queued), 'Retries queued now'],

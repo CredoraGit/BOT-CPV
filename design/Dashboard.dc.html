@@ -174,7 +174,7 @@ a{color:#6e236a}a:hover{color:#5a1c57}
 
       <aside class="aside" style="flex: 1 1 400px; max-width: 440px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
         <section class="cell" aria-labelledby="att-h" style="background: #ffffff; border: 1px solid #dfe3ea; border-radius: 18px; display: flex; flex-direction: column; gap: 8px">
-          <div style="display: flex; justify-content: space-between; align-items: center"><h2 id="att-h" class="h2">Needs attention</h2><span style="font: 400 10px 'JetBrains Mono', Consolas, monospace; letter-spacing: 1px; color: #5f6470">3 ITEMS</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 id="att-h" class="h2">Needs attention</h2><span style="font: 400 10px 'JetBrains Mono', Consolas, monospace; letter-spacing: 1px; color: #5f6470">4 ITEMS</span></div>
           <div style="display: flex; flex-direction: column">
           <a href="CpvCases.dc.html" class="prow" style="display: grid; grid-template-columns: 10px 52px minmax(0, 1fr) 14px; gap: 12px; align-items: center; padding: 10px 6px; border-top: 1px solid #eef0f4; border-radius: 8px; text-decoration: none; color: #333333">
             <span style="width: 8px; height: 8px; border-radius: 999px; background: #ff7a00; box-shadow: 0 0 8px rgba(255,122,0,.55)"></span>
@@ -186,6 +186,12 @@ a{color:#6e236a}a:hover{color:#5a1c57}
             <span style="width: 8px; height: 8px; border-radius: 999px; background: #e0193a; box-shadow: 0 0 8px rgba(224,25,58,.55)"></span>
             <span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 28px">6</span>
             <span style="min-width: 0"><span style="display: block; font-size: 13px; font-weight: 500">Tech errors</span><span style="font-size: 11px; color: #5f6470">Email CPV API timed out · FAB</span></span>
+            <span aria-hidden="true" style="color: #8e95a3; font-size: 16px">›</span>
+          </a>
+          <a href="CpvCases.dc.html" class="prow" style="display: grid; grid-template-columns: 10px 52px minmax(0, 1fr) 14px; gap: 12px; align-items: center; padding: 10px 6px; border-top: 1px solid #eef0f4; border-radius: 8px; text-decoration: none; color: #333333">
+            <span style="width: 8px; height: 8px; border-radius: 999px; background: #7b3fd1; box-shadow: 0 0 8px rgba(123,63,209,.5)"></span>
+            <span style="font-family: Jost, Arial, sans-serif; font-weight: 500; font-size: 24px; line-height: 28px">12</span>
+            <span style="min-width: 0"><span style="display: block; font-size: 13px; font-weight: 500">Callbacks pending</span><span style="font-size: 11px; color: #5f6470">Customer asked for a later call · next today 16:00</span></span>
             <span aria-hidden="true" style="color: #8e95a3; font-size: 16px">›</span>
           </a>
           <div class="prow" style="display: grid; grid-template-columns: 10px 52px minmax(0, 1fr) 14px; gap: 12px; align-items: center; padding: 10px 6px; border-top: 1px solid #eef0f4; border-radius: 8px; text-decoration: none; color: #333333">
@@ -390,7 +396,7 @@ class Component extends DCLogic {
       tableRows: labels.map((p, i) => ({ p, a: fmt(data.recv[i]), b: fmt(data.email[i]), c: fmt(data.review[i]), d: fmt(data.ver[i]) })),
       isList: st.cview === 'list', isChart: st.cview === 'chart', pickView: (e) => this.setState({ cview: e.target.value }),
       viewHint: st.cview === 'list' ? 'Click a row to open its cases' : 'Click a chart to open its cases',
-      botStats: [{ v: Math.round(64 + 6 * share) + '%', l: 'Call connect rate' }, { v: '2m 41s', l: 'Avg bot call' }, { v: '1.4', l: 'Attempts per case' }, { v: K(cur[1] * 0.15), l: 'Retries queued' }],
+      botStats: [{ v: '—', l: 'Connect rate · from phase 2' }, { v: '2m 41s', l: 'Avg bot call' }, { v: '1.4', l: 'Attempts per case' }, { v: K(cur[1] * 0.15), l: 'Retries queued' }],
       apis: [
         ['DNC check API', 'Healthy', '#00b86b', '120 ms', 0], ['Bot call API', 'Healthy · 14 calls live', '#00b86b', '340 ms', 0],
         ['Email CPV API', 'Degraded · FAB timeouts', '#ff7a00', '2.1 s', 9], ['Inbound (Power Automate)', 'Last case 12 s ago', '#00b86b', '—', 0]

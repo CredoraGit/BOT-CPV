@@ -101,6 +101,16 @@ describe('Dashboard', () => {
     expect((await section('Needs attention')).textContent).toContain('3BackupDays without a backup');
   });
 
+  it('shows pending callbacks, and no connect rate before phase 2', async () => {
+    const attention = [{ kind: 'callback', count: 12, text: 'Customer asked for a later call · next today 16:00', master_id: 5 }];
+    const calls = { connect_rate: null, average_seconds: 95, per_case: 1.2 };
+    server({ [TODAY]: { ...DATA, attention, calls } });
+    open('/dashboard');
+    expect(await links('Needs attention')).toEqual(['/cpv-masters/5/cases?status=callback']);
+    expect((await section('Needs attention')).textContent).toContain('12Callbacks pending');
+    expect((await section('Bot & system health')).textContent).toContain('—Connect rate · from phase 2');
+  });
+
   it('shows the trend as a table and hides a series', async () => {
     server();
     open('/dashboard');

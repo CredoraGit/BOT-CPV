@@ -17,6 +17,7 @@ services:
       RESULT_SECONDS: ${MOCK_RESULT_SECONDS:-2}
       LATE_SECONDS: ${MOCK_LATE_SECONDS:-30}
       TIMEOUT_SECONDS: ${MOCK_TIMEOUT_SECONDS:-60}
+      CALLBACK_MINUTES: ${MOCK_CALLBACK_MINUTES:-5}
     # Reachable from this computer only, to look at http://localhost:8092/log
     ports: ["127.0.0.1:${MOCKS_PORT:-8092}:8000"]
     healthcheck:

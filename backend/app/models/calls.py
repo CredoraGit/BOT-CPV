@@ -65,8 +65,12 @@ class CallOutcome(StrEnum):
 
 
 class Disposition(StrEnum):
+    """Plan, section 2.10. The calling system's own words are in app/integrations/bot_result.py."""
+
     SUCCESS = "SUCCESS"
     FAILED = "FAILED"
+    # The customer asked to be called at another time.
+    CALLBACK = "CALLBACK"
     NOT_SUCCESSFUL = "NOT_SUCCESSFUL"
 
 
@@ -106,6 +110,11 @@ class BotCallAttempt(Base):
     disposition: Mapped[str | None] = mapped_column(String(20))
     failure_reason: Mapped[str | None] = mapped_column(EncryptedText)
     duration_seconds: Mapped[int | None]
+    # When the customer asked to be called again, and what they said about it.
+    callback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    callback_note: Mapped[str | None] = mapped_column(EncryptedText)
+    # This call was the customer's callback, so calling hours and the limit did not apply.
+    customer_requested: Mapped[bool] = mapped_column(server_default=text("false"))
 
 
 class Transcript(Base):

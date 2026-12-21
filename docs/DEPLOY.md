@@ -124,7 +124,9 @@ Fill in the form with a made-up mobile number. The last two digits choose what h
 |---|---|
 | `0500000010` | Not on DNC, called, verified |
 | `0500000011` | Called, verification failed: manual review |
-| `0500000012` | No answer: called again after the retry gap, then Email CPV |
+| `0500000012` | Call Not Success: called again after the retry gap, then Email CPV |
+| `0500000023` | Customer asks for a callback in 5 minutes: called again then, verified |
+| `0500000025` | Customer asks for a callback at 20:00: called at 20:00, outside calling hours, verified |
 | `0500000001` | On DNC: no call, Email CPV sent |
 | `0500000002` | Operator has no DNC data: called, verified |
 | `12345` | Not a mobile: manual review |

@@ -43,6 +43,7 @@ def test_case_goes_from_received_to_a_bot_call(world, db):
     assert call["request"] == {
         "data": [
             {
+                "case_id": f"CPV-{case_id}",
                 "customer_number": "500000010",
                 "customer_name": "Omar Example",
                 "card_name": "Platinum",

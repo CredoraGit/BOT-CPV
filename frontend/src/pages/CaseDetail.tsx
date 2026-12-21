@@ -27,6 +27,14 @@ interface HistoryLine {
   comment: string | null;
 }
 
+interface CallLine {
+  number: number;
+  at: string;
+  result: string;
+  tag: string;
+  tone: Tone;
+}
+
 export interface CaseData {
   id: number;
   number: string;
@@ -42,6 +50,8 @@ export interface CaseData {
   tech_error: { reason: string; maybe_contacted: boolean } | null;
   failure_reason: string | null;
   fields: CaseField[];
+  calls: { lines: CallLine[]; retries: string };
+  callback: { at: string; note: string | null; outside_hours: boolean } | null;
   transcript: string | null;
   history: HistoryLine[];
 }
@@ -87,10 +97,72 @@ export function CaseDetail({ caseId, onChanged }: DetailProps) {
           <strong>Failure reason (bot):</strong> {data.failure_reason}
         </p>
       )}
+      {data.callback && <CallbackNote callback={data.callback} />}
       {/* A new round starts with an empty form. */}
       <Corrections key={data.round_no} data={data} onDone={() => changed('The call was re-initiated.')} />
       {data.tech_error && <TechError data={data} onDone={changed} />}
     </>
+  );
+}
+
+/** Plan v2.4, section 2.11. */
+function CallbackNote({ callback }: { callback: NonNullable<CaseData['callback']> }) {
+  return (
+    <div role="note" className="flex items-start gap-2.5 rounded-md bg-[#efe7fb] px-3.5 py-3 text-[13px] leading-[18px] text-[#4b2385]">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className="mt-px flex-none">
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M3 10h18M8 3v4M16 3v4M12 14v3l2 1" />
+      </svg>
+      <div className="min-w-0 break-words">
+        <strong>Callback scheduled: {longTime(callback.at)}</strong>
+        <br />
+        At the customer's request.
+        {callback.note && <> “{callback.note}”</>}
+        {callback.outside_hours && (
+          <> This is outside calling hours: allowed because the customer asked for this time.</>
+        )}{' '}
+        The DNC check runs again before the call.
+      </div>
+    </div>
+  );
+}
+
+const longTime = (at: string) =>
+  new Date(at).toLocaleString('en-GB', {
+    timeZone: 'Asia/Dubai',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+function Calls({ calls }: { calls: CaseData['calls'] }) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <h3 className="field-label">Calls</h3>
+        <span className="text-xs text-ink-muted">{calls.retries}</span>
+      </div>
+      {calls.lines.length === 0 ? (
+        <p className="text-[13px] text-ink-muted">No calls yet.</p>
+      ) : (
+        <ol className="call-list">
+          {calls.lines.map((line) => (
+            <li key={line.number}>
+              <span className="font-semibold text-ink-muted">{line.number}</span>
+              <span className="text-ink-muted">{shortTime(line.at)}</span>
+              <span className="min-w-0 break-words">{line.result}</span>
+              <Badge tone={line.tone}>{line.tag}</Badge>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="mt-1.5 text-[11px] leading-4 text-ink-muted">
+        Answered, no answer or busy is shown from phase 2, when the dialer sends it.
+      </p>
+    </div>
   );
 }
 
@@ -190,6 +262,7 @@ function Corrections({ data, onDone }: { data: CaseData; onDone: () => void }) {
       {data.needs_admin_for_masked && (
         <p className="text-xs text-ink-muted">Ask an Admin to correct masked fields.</p>
       )}
+      <Calls calls={data.calls} />
       <div>
         <h3 className="field-label mb-1.5">Call transcript</h3>
         {/* Can be scrolled with the keyboard. */}

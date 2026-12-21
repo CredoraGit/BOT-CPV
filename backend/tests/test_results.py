@@ -32,19 +32,13 @@ def vendor(world, db):
     key = create_client(db, SERVER_COMMAND, "Calling system", Scope.BOT_RESULT)
     client = TestClient(app, base_url="https://testserver")
 
-    def send(case_id=None, *, key=key, raw=None, **values):
+    def send(case_id=None, /, *, key=key, raw=None, **values):
         body = dict(values)
         if case_id is not None:
             db.rollback()
-            attempt = db.scalar(
-                select(BotCallAttempt)
-                .where(BotCallAttempt.case_id == case_id)
-                .order_by(BotCallAttempt.id.desc())
-                .limit(1)
-            )
             mobile = db.get(Case, case_id).mobile.replace("+971", "0")
             body = {
-                "id": attempt.vendor_record_id or "234",
+                "case_id": f"CPV-{case_id}",
                 "customer_number": mobile,
                 "called_at": clock.now().isoformat(),
             } | body
@@ -201,7 +195,7 @@ def test_same_result_twice(world, vendor):
 def test_same_result_many_times_at_once(world, vendor, db):
     case_id = called(world)
     content = {
-        "id": db.scalar(select(BotCallAttempt.vendor_record_id)),
+        "case_id": f"CPV-{case_id}",
         "customer_number": "0500000010",
         "called_at": world_time(0),
     } | NO_ANSWER
@@ -270,7 +264,7 @@ def test_result_that_is_faster_than_the_answer_to_our_request(world, vendor, mon
 
     def send():
         body = {
-            "id": log_of("bot_call")[0]["record_id"],
+            "case_id": log_of("bot_call")[0]["request"]["data"][0]["case_id"],
             "customer_number": "0500000010",
             "called_at": world_time(0),
         } | VERIFIED
@@ -291,7 +285,8 @@ def test_result_that_is_faster_than_the_answer_to_our_request(world, vendor, mon
         {"call_outcome": "VOICEMAIL", "disposition": "NOT_SUCCESSFUL"},
         # A contradiction: nobody can be verified without answering.
         {"call_outcome": "NO_ANSWER", "disposition": "SUCCESS"},
-        {"call_outcome": "BUSY", "disposition": "FAILED"},
+        {"call_outcome": "BUSY", "disposition": "FAILED", "failure_reason": "No"},
+        {"call_outcome": "BUSY", "disposition": "Call Back", "callback_at": "2030-01-03T10:00"},
     ],
 )
 def test_result_we_do_not_understand_is_a_tech_error(world, vendor, words):
@@ -303,7 +298,8 @@ def test_result_we_do_not_understand_is_a_tech_error(world, vendor, words):
 @pytest.mark.parametrize(
     "wrong",
     [
-        {"id": "999"},
+        {"case_id": "CPV-99999"},
+        {"case_id": "10000"},
         {"customer_number": "0500000077"},
         {"called_at": "2030-01-02T01:00:00Z"},
         {"called_at": "2030-01-02T23:00:00Z"},
@@ -321,12 +317,15 @@ def test_result_of_a_call_we_did_not_request(world, vendor, wrong):
 @pytest.mark.parametrize(
     ("wrong", "named"),
     [
-        ({"id": ""}, "id"),
-        ({"id": None}, "id"),
+        ({"case_id": ""}, "case_id"),
+        ({"case_id": None}, "case_id"),
+        ({"case_id": "ABC-10001"}, "case_id"),
+        ({"case_id": "CPV-"}, "case_id"),
         ({"customer_number": "12345"}, "customer_number"),
         ({"called_at": "yesterday"}, "called_at"),
         ({"called_at": "0001-01-01T00:00:00Z"}, "called_at"),
-        ({"call_outcome": None}, "call_outcome"),
+        ({"call_outcome": ["BUSY"]}, "call_outcome"),
+        ({"callback_at": "tomorrow"}, "callback_at"),
         ({"disposition": ["SUCCESS"]}, "disposition"),
         ({"duration_seconds": -1}, "duration_seconds"),
         ({"transcript": {"a": 1}}, "transcript"),
@@ -349,7 +348,7 @@ def test_nonsense_is_refused(vendor, raw):
 
 def test_small_differences_in_writing_are_accepted():
     body = {
-        "id": 234,
+        "case_id": 10001,
         "customer_number": 500000010,
         "called_at": "2030-01-02 12:00:00",
         "call_outcome": "no answer",
@@ -359,7 +358,9 @@ def test_small_differences_in_writing_are_accepted():
         "recording": "ignored",
     }
     result = bot_result.parse(json.dumps(body).encode())
-    assert (result.record_id, result.mobile) == ("234", "+971500000010")
+    assert (result.case_id, result.mobile) == (10001, "+971500000010")
+    for written in ("CPV-10001", "cpv-10001", " CPV 10001 "):
+        assert bot_result.parse(json.dumps(body | {"case_id": written}).encode()).case_id == 10001
     assert (result.outcome, result.disposition) == ("NO_ANSWER", "NOT_SUCCESSFUL")
     # Without a time zone, Dubai time is meant.
     assert result.called_at == datetime.fromisoformat("2030-01-02T08:00:00+00:00")
@@ -410,3 +411,18 @@ def test_transcript_is_deleted_with_its_case(world, vendor, db):
     db.delete(db.get(Case, case_id))
     db.commit()
     assert db.scalar(select(Transcript)) is None
+
+
+def test_result_for_another_case_with_the_same_number(world, vendor):
+    """The case decides, not the number alone (plan, D23)."""
+    first, second = called(world), world.add("10")
+    world.work()
+    assert vendor(first, case_id=f"CPV-{second}", **VERIFIED).status_code == 404
+    assert world.status(first)[0] == "BOT_CALL_IN_PROGRESS"
+
+
+def test_vendor_id_is_ignored(world, vendor):
+    """The calling system's own id field is the call list's (plan, D23)."""
+    case_id = called(world)
+    assert vendor(case_id, id="whatever", **VERIFIED).status_code == 200
+    assert world.status(case_id)[0] == "CPV_SUCCESS"

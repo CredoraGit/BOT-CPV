@@ -2,7 +2,7 @@
 
 The approved plan is in [docs/PLAN.md](docs/PLAN.md). The design it follows is in `design/`.
 
-**Progress:** step 15 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA, dashboard, CPV report, deletion after 90 days, backups, test site on Coolify). Not connected to the real vendors yet: that is step 16.
+**Progress:** step 15 of 16 (skeleton, sidebar, audit log, masking, encryption, sign-in, users, processes, Email CPV API setup, CPV Masters, inbound case API, practice vendor services, DNC check, bot calls, call results, retries, sending the Email CPV, tech errors and alerts, cases screen for QA, dashboard, CPV report, deletion after 90 days, backups, test site on Coolify, and step 15b: the bot vendor's dispositions and customer callbacks). Not connected to the real vendors yet: that is step 16.
 
 **On the server:** see [docs/DEPLOY.md](docs/DEPLOY.md). The rest of this file describes the platform on this computer.
 
@@ -104,15 +104,25 @@ Other commands: `list-api-keys` and `disable-api-key`. To replace a key, create 
 ## Connect the calling system's results
 
 1. Create a key with the `create-api-key` command and choose 2, sending call results.
-2. Send the vendor the key and [docs/BOT_RESULT_API.md](docs/BOT_RESULT_API.md). The format is a draft until the vendor agrees. If it has to change, only `backend/app/integrations/bot_result.py` should need it.
+2. Send the vendor the key and [docs/BOT_RESULT_API.md](docs/BOT_RESULT_API.md) (version 2.1, plan v2.4). Every BulkSend request carries our case number as `case_id`, and the vendor returns it with the result.. If the vendor's format still changes, only `backend/app/integrations/bot_result.py` should need it.
 
-| Result | What happens |
+| Result (vendor's words) | What happens |
 |---|---|
-| Verified | Success, final |
-| Answered, but verification failed | Manual review |
-| No answer, busy or not successful | Called again after the retry gap, inside calling hours. After the last retry: Email CPV |
+| Verification Success | Success, final |
+| Verification Failed (with a reason) | Manual review |
+| Call Not Success | Called again after the retry gap, inside calling hours. After the last retry: Email CPV |
+| Call Back (with a time) | "Callback scheduled": called again at that time, also outside calling hours. Counts as a retry; on the last allowed call one extra call is made |
 | Unknown word or a contradiction | Tech error |
 | Nothing within 60 minutes | Tech error. A later result is kept in the history only |
+
+The call outcome (answered, no answer, busy) and the time of the call are optional until phase 2. Without them the screens show "Not successful" and the connect rate shows "—".
+
+### Callbacks
+
+- At the time the customer asked, the case is queued and every check runs again: DNC, a free line, one call per number, process active. Only calling hours and days do not apply, because the customer chose the time.
+- If the call cannot be made within 30 minutes of that time and calling hours are closed by then, it waits for the next opening.
+- If the customer asks for another callback on the extra call, the case goes to Email CPV.
+- The dashboard shows "Callbacks pending" under Needs attention; the cases screen has a Callback filter.
 
 ## Switch on the DNC check and bot calls
 
@@ -156,7 +166,7 @@ Users see the CPV Masters of their own processes. Admins open the same pages wit
 ### CPV report
 
 - One line per case, for the cases **received** in the chosen period. The call, the attempts and the email are those of the latest round; the details beside the report show every round.
-- **Call status** is the last call. **Disposition** is the result: "Call not successful" also covers a call that will be repeated.
+- **Call status** is the last call. **Disposition** is the result: "Call not successful" also covers a call that will be repeated. Until phase 2 the call status is "Not successful" or "Call back" instead of no answer or busy.
 - **DNC status:** "No data" means the operator does not know the number, so the customer is called. "Check off" means the DNC check is off for the process.
 - **Email:** "Sent" or "Failed" is about sending. Whether the customer confirmed is phase 2.
 - **Excel and CSV** contain every filtered case with every field, also fields that were removed later. Values hidden on screen are hidden in the file. One file holds at most 50,000 cases.

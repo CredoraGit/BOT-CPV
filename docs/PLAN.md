@@ -1,6 +1,6 @@
 # CPV Calling Platform: Version 1 Plan
 
-**Status: v2.3, APPROVED on 16 Dec 2026; your vendor decisions of 17 Dec 2026 added (D11 to D15). Building one step at a time.**
+**Status: v2.4, APPROVED on 21 Dec 2026 and built as step 15b. v2.3 was approved on 16 Dec 2026 (vendor decisions of 17 Dec added as D11 to D15). v2.4 adds the bot vendor's dispositions and customer callbacks, decided on 21 Dec 2026 (section 0.3, D16 to D22), built as step 15b before step 16. 21 Dec: results carry our `case_id` instead of the vendor's `id` (D23).**
 
 **Source of truth: the Claude Design canvas "CPV platform screens" and the Credora design system** (imported into `design/` on 16 Dec 2026, version `1797403758-e4b2`). If this plan and the design disagree, the design wins, except where section 0.2 says otherwise and you approve it.
 
@@ -63,11 +63,26 @@
 | R18 | Keys pasted into the raw request, "encrypted when saved" | `{{secret:NAME}}` filled from `.env` (your D5) | Confirmed by you **[D7]**. The helper text on the screen changes to match |
 | R19 | Retry count up to 5 | Up to 2 | Your limit, and the report has only 3 attempt columns |
 
+### 0.3 v2.3 to v2.4 (bot vendor dispositions and customer callbacks, 21 Dec 2026)
+
+The bot vendor sends four dispositions, a failure reason, the transcript and, when the customer asks, a callback time. It cannot send the call outcome (connected / no answer / busy) yet, because the dialer has no API. The call score follows in phase 2. The approved design changes are in `design/CpvCases.dc.html` and `design/Dashboard.dc.html` (draft canvas "CPV screens – callback changes (draft)", approved 21 Dec 2026). The vendor's document is `docs/BOT_RESULT_API.md` version 2.
+
+| Area | v2.3 | v2.4 |
+|---|---|---|
+| Disposition words | `SUCCESS`, `FAILED`, `NOT_SUCCESSFUL` | The vendor's words: Verification Success, Verification Failed, **Call Back**, Call Not Success (our older words are still accepted) **[D16]** |
+| Call Not Success | - | Retry like no answer; after the last retry, Email CPV. Not a tech error **[D17]** |
+| `call_outcome` | Required | **Optional until phase 2** **[D18]**. Screens show "Not successful"; connect rate shows "—" |
+| `called_at` | Required | **Optional until phase 2** **[D18]**. A result without it belongs to this number's latest call |
+| `failure_reason` | Optional | Required with Verification Failed |
+| Customer callback | Not planned | New status **Callback scheduled**; we call again at the time the customer asked **[D19 to D22]** |
+| Dashboard | - | "Callbacks pending" in Needs attention; connect rate "—" until outcomes arrive |
+| Cases screen | Status, history | Callback status and filter chip, callback box, **Calls** list per case |
+
 ---
 
 ## 1. Status flow
 
-### 1.1 Status list (11)
+### 1.1 Status list (12)
 
 | # | Status | Badge on screen | Who or what moves it on |
 |---|---|---|---|
@@ -82,6 +97,7 @@
 | 9 | `TECH_ERROR` | Tech error | Admin |
 | 10 | `CPV_SUCCESS` | CPV success. **Final** | - |
 | 11 | `EMAIL_CPV_SUCCESS` | Email CPV success. **Final** | - |
+| 12 | `CALLBACK_SCHEDULED` | Callback · 22 Dec 16:00 | System, at the time the customer asked **[D19]** |
 
 **[D1]** The design has no "close as failed" or "close as duplicate" action. A case that is never fixed stays in `MANUAL_REVIEW` until the 90-day deletion. *Effect: the "Manual review" count on the dashboard includes cases nobody can fix, so it will not return to zero.*
 
@@ -90,12 +106,13 @@
 | Design element | Statuses |
 |---|---|
 | Dashboard: Verified | 10, 11 |
-| Dashboard: Bot in progress | 1, 2, 3, 4, 5 |
+| Dashboard: Bot in progress | 1, 2, 3, 4, 5, 12 |
 | Dashboard: Manual review | 8 |
 | Dashboard: Email CPV | 6, 7 |
 | Dashboard: Tech error | 9 |
-| Cases filter: In progress | 1 to 7 |
-| Cases filter: Success / Manual review / Retrying / Email CPV / Tech error | 10+11 / 8 / 5 / 6+7 / 9 |
+| Cases filter: In progress | 1 to 7, 12 |
+| Cases filter: Success / Manual review / Retrying / Callback / Email CPV / Tech error | 10+11 / 8 / 5 / 12 / 6+7 / 9 |
+| Dashboard: Needs attention, Callbacks pending | 12 |
 
 ### 1.2 Manual review reasons
 
@@ -125,6 +142,7 @@ Power Automate (process + cpv_master + submission_id + fields)
       |                          BOT_CALL_IN_PROGRESS              |
       |                            |       |       |               |
       |                        success   failed   not successful   |
+      |                            |       |       (call back: see below)
       |                            |       |       |               |
       |                            |       |       |-- retries left: CPV_CALL_FAILED
       |                            |       |       |
@@ -137,6 +155,8 @@ Power Automate (process + cpv_master + submission_id + fields)
                  --> failed / bounced / no response: MANUAL_REVIEW
 
   CPV_CALL_FAILED -- retry is due ---> BOT_CALL_QUEUED
+  BOT_CALL_IN_PROGRESS -- call back --> CALLBACK_SCHEDULED
+  CALLBACK_SCHEDULED -- the time asked ---> BOT_CALL_QUEUED (DNC checked again)
   BOT_CALL_QUEUED -- DNC recheck = true --> EMAIL_CPV_QUEUED
   EMAIL_CPV_QUEUED -- no email address --> MANUAL_REVIEW
   MANUAL_REVIEW -- Re-initiate call --> DNC_CHECK (or BOT_CALL_QUEUED if DNC is OFF)
@@ -153,7 +173,7 @@ Any move not shown here is blocked by the system. All status changes go through 
 ## 2. Rules the system enforces
 
 ### 2.1 Before every bot call
-All of these are checked immediately before dialling, every time. If one fails, no call is placed.
+All of these are checked immediately before dialling, every time. If one fails, no call is placed. A customer callback has two exceptions to points 2 and 4, in section 2.11.
 
 1. The case is in `BOT_CALL_QUEUED`.
 2. The process is active, its calling hours are set, and the current GST time is inside them.
@@ -187,16 +207,17 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 - An uncertain call counts towards the limit and blocks the number for 60 minutes. A clear refusal by the vendor, or a server we could not reach, does not.
 - If the call limit has been reached, re-initiating a `TECH_ERROR` case goes to Email CPV instead of another call.
 
-### 2.4 Callbacks
+### 2.4 Results sent to us (bot and email)
 
 | Situation | Response | Effect |
 |---|---|---|
 | Valid, first result | 200 | Case moves on |
 | Email "delivered" notice | 200 | Email status becomes Pending reply; case does not move |
-| Unknown attempt ID (email), or no open call for this bot record and number (bot) **[D13]** | 404 | None; logged |
+| Unknown attempt ID (email), or no open call for this `case_id` and number (bot) **[D13, D23]** | 404 | None; logged |
 | Result already received | 409 | None; logged |
 | Wrong or missing key/signature | 401 | None; logged |
 | Invalid format | 422 | None; logged |
+| Call Back without a future `callback_at`, or Verification Failed without `failure_reason` **[D16]** | 422 | None; logged |
 | Unrecognised disposition or outcome, or a contradiction such as busy and verified | 200 | Saved; case goes to `TECH_ERROR` |
 | Late, case still waiting on that attempt's timeout | 200 | Result is used |
 | Late, case has already moved on | 200 | Saved to the history only |
@@ -244,10 +265,32 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 ### 2.10 Bot call API (your calling system) [D12, D13]
 - One request per call: `POST .../crm/Commonapi/BulkSend`, with the key from `.env`.
 - **Process screen:** bot process ID. **CPV Master screen:** bot campaign ID, bot file name (sent exactly as typed), and which fields fill `card_name`, `sales_agent_name` and `agent_code`. If an ID or the file name is empty, no calls are placed and the screen says why.
+- `case_id` is our case number (`CPV-10001`), sent with each customer so the vendor can return it with the result **[D23]**.
 - `customer_number` (9 digits) and `customer_name` come from the Mobile and Customer name fields. `agency_name`, `dialed` and `retain_previous_agnt_mapping` are the same on every call.
 - The call has started when the answer has `success: true` and our number is under "Inserted Record" or "Update Record"; we save its `id`. A clear success without our number, an error, or no answer means `TECH_ERROR`, never an automatic repeat.
-- The calling system cannot return our attempt ID. Results are therefore matched by its `id`, the phone number and the time of the call (see `docs/BOT_RESULT_API.md`, to be confirmed by the vendor), and there is only **one open call per phone number**. A second case for the same number waits.
+- The calling system cannot return our attempt ID, but it returns our `case_id` **[D23]**. Results are matched by `case_id`, the phone number and, when sent, the time of the call (see `docs/BOT_RESULT_API.md`). The vendor's own `id` is ignored. There is still only **one open call per phone number**. A second case for the same number waits. Without `called_at`, the result belongs to this case's latest call of the last 60 minutes. **[D18]**
 - Confirmed by you: it dials immediately and does not redial by itself.
+
+**Dispositions [D16, D17]**
+
+| Vendor sends | Saved as | Case moves to |
+|---|---|---|
+| Verification Success | `SUCCESS` | `CPV_SUCCESS` |
+| Verification Failed (+ reason) | `FAILED` | `MANUAL_REVIEW`, CPV failed |
+| Call Back (+ time) | `CALLBACK` | `CALLBACK_SCHEDULED` (section 2.11) |
+| Call Not Success | `NOT_SUCCESSFUL` | Retry (`CPV_CALL_FAILED`), or `EMAIL_CPV_QUEUED` after the last retry |
+
+Words are not case sensitive; `SUCCESS`, `FAILED`, `CALLBACK` and `NOT_SUCCESSFUL` are also accepted. A `call_outcome`, when sent, must agree: Verification Success, Verification Failed and Call Back need `CONNECTED`. Without it, the call status on screen is "Not successful", "Call back" or the verification result.
+
+### 2.11 Customer callbacks [D19 to D22]
+- The vendor never calls back by itself. At the time asked, we send a new BulkSend request, as for any call.
+- The case waits in `CALLBACK_SCHEDULED`, showing the date and time. History: "Callback scheduled for 22 Dec, 16:00 at the customer's request (retry 2 of 2)".
+- **Counts as a retry [D20].** The callback is the next call of the round, so it uses one of the process's retries. The retry gap does not apply.
+- **Last allowed call [D21].** If the customer asks for a callback on the last allowed call, it is honoured anyway: one call over the limit. If the customer asks again on that extra call, the case goes to Email CPV. At most one extra call per round.
+- **Outside calling hours and days [D19].** The customer's request counts as consent, so the call is placed at the time asked, even outside the process's hours or on an unselected day. History records that it was at the customer's request. If the call cannot be placed within **30 minutes** of the time asked (no free slot, number busy with another case, process paused), and calling hours are closed by then, it waits for the next opening time. **[A23]**
+- **Everything else in 2.1 still applies** before a callback: DNC checked again (on DNC → Email CPV), process active, a free slot, one open call per number, IDs filled in.
+- **No limit on how far ahead [D22].** `callback_at` must be in the future (2 minutes of clock difference allowed). A callback after the case's 90-day deletion never happens: the case appears in "Needs attention" at 80 days like any open case.
+- Re-initiating, editing and timeouts are unchanged: a callback call that gets no result in 60 minutes is a tech error, as any call.
 
 ---
 
@@ -294,7 +337,7 @@ Settings not shown on screen live in `.env` with safe defaults: max concurrent c
 | `case_edits` | event_id, field, old_value, new_value (encrypted). The event holds who and when |
 | **`case_comments`** | event_id, comment (encrypted) |
 | `dnc_checks` | case_id, mobile fingerprint, result, checked_at |
-| `bot_call_attempts` | case_id, round_no, attempt_no, vendor_call_id, state, **call_outcome**, disposition, failure_reason, requested_at, connected_at, completed_at, duration_sec |
+| `bot_call_attempts` | case_id, round_no, attempt_no, vendor_call_id, state, call_outcome (optional, D18), disposition, failure_reason, requested_at, connected_at, completed_at, duration_sec, **callback_at, callback_note, customer_requested** (v2.4) |
 | `transcripts` | bot_call_attempt_id, content (encrypted) |
 | `email_attempts` | case_id, round_no, email (encrypted), vendor_ref, state, result, reason, requested_at, **delivered_at**, completed_at |
 | `api_call_log` | case_id, api (DNC / bot / email / **inbound**), endpoint, http_status, duration_ms, request and response (customer data masked, secrets removed) |
@@ -376,7 +419,7 @@ Permissions are checked on the server for every request. A User opening another 
 | Method | Path | Used by |
 |---|---|---|
 | POST | `/api/v1/cases` | Power Automate, header `X-API-Key`. Returns the case number |
-| POST | `/api/v1/callbacks/bot` | Bot vendor: its record `id`, customer number, **time of the call**, **call outcome**, disposition, failure reason, transcript, duration |
+| POST | `/api/v1/callbacks/bot` | Bot vendor: our `case_id`, customer number, disposition, failure reason, **callback time and note**, transcript, duration; time of the call and call outcome optional until phase 2 (`docs/BOT_RESULT_API.md` v2.1) |
 | POST | `/api/v1/callbacks/email-cpv` | Email vendor: attempt ID, result (or "delivered"), reason |
 | GET | `/health` | Monitoring |
 
@@ -418,7 +461,8 @@ Auth and MFA, users and rights, processes and Email API (with test), CPV Masters
 - Cases are counted by the date they were received. Arrows compare with the previous period of the same length; for today, yesterday until the same time.
 - **Verified rate = verified cases / received cases. [R1]** Today's rate therefore rises through the day as calls finish.
 - DNC hits bar compares with the limit in `.env` (default 5%). Display only. **[A22]**
-- Bot & system health: connect rate (from call outcome), average call duration, attempts per case, retries queued, live calls, API status.
+- Bot & system health: connect rate (from call outcome; "—" with "from phase 2" while no outcomes arrive **[D18]**), average call duration, attempts per case, retries queued, live calls, API status.
+- Needs attention: **Callbacks pending**, with the next callback time; opens the cases with the Callback filter. **[D19]**
 - Figures refresh every 60 seconds.
 
 **CPV report**
@@ -426,7 +470,7 @@ Auth and MFA, users and rights, processes and Email API (with test), CPV Masters
 - Case field columns: with one CPV Master selected, all its fields. Otherwise CPV Master, Customer, Mobile, App ref, and fields shared by the masters shown. Exports always include every field.
 - Attempt columns show the **latest round**; the drawer timeline shows every round. **[D6]**
 - Email status Failed covers failed, bounced and no response. The drawer shows which. In phase 1 the choices are Not sent, Sent and Failed (sending did not work); the customer's answers follow in phase 2. **[D15]**
-- DNC status also has "No data" (D11) and "Not checked". Call status also has "No result".
+- DNC status also has "No data" (D11) and "Not checked". Call status also has "No result", "Not successful" and "Call back" **[D18]**; Disposition also has "Call back".
 - One export file holds at most 50,000 cases.
 
 **Logo:** the white "Financing Brokers L.L.C." version without the IDMM line, as the design uses on login, sidebar and the phone top bar. The file `Credora Logo_Finance Brokers LLC white (1).svg` is used because its text is converted to shapes. The other SVGs need the Futura font installed and would look wrong without it. The empty margin and purple background are trimmed in step 1; the artwork is unchanged.
@@ -491,6 +535,7 @@ cpv-platform/
 | 13 | CPV report and export | Report matches cases; exports are masked and audit-logged |
 | 14 | 90-day deletion, backups, load and security tests | A restore from backup is proven |
 | 15 | Coolify deployment, Power Automate connection | Full flow works on the test site using mocks |
+| 15b | **v2.4:** vendor dispositions, optional outcome and call time, customer callbacks, screens as approved, practice bot and test numbers updated | Each of the four dispositions moves a case as in 2.10; a callback is placed at the time asked, also outside hours, and honoured on the last call; tests pass; test site updated |
 | 16 | Connect real DNC, bot and email APIs, one by one | Each is tested on internal numbers, then one bank pilots |
 
 AAFAQ is in your original brief but not in the design. It can be added later on screen, with no code.
@@ -507,6 +552,7 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 - A masked field is never returned in full to a User without View masked data, including in exports, history, transcripts and search.
 - The same submission number from two different forms creates two cases.
 - Secrets and customer data never appear in logs or the audit log.
+- A callback is never placed before the time asked, never more than one call over the limit, and never to a number on DNC. Outside hours only a customer callback can call. (v2.4)
 
 ---
 
@@ -561,6 +607,14 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 | D13 | Only one open call per phone number, because the calling system cannot return our attempt ID |
 | D14 | Vendor samples still missing are planned later; practice services use a draft format until then |
 | D15 | Phase 1 only **sends** the Email CPV. Receiving the customer's answer is phase 2: no email results, no 72-hour limit. Cases stay at "Email CPV sent" |
+| D16 | The bot vendor's dispositions are Verification Success, Verification Failed (with reason), Call Back (with time) and Call Not Success. Call score is phase 2. "Email sent" and "Email verification success" are our own statuses |
+| D17 | Call Not Success = retry, like no answer; after the last retry, Email CPV. Not a tech error |
+| D18 | Call outcome and time of the call are optional until phase 2 (no dialer API yet); `case_id` and customer number are required |
+| D19 | A customer callback is placed at the time asked, even outside calling hours and days: the customer's request is consent, and the bank allows it. New status "Callback scheduled"; dashboard shows callbacks pending |
+| D20 | A callback counts as a retry within the process's retry count |
+| D21 | A callback asked on the last allowed call is still honoured (one extra call) |
+| D22 | No limit on how far ahead a callback may be; the DNC check stays before every callback |
+| D23 | BulkSend already has its own `id`, so we send our case number as `case_id` in BulkSend and the vendor returns it in the result; matching uses `case_id` + customer number (21 Dec 2026) |
 
 ### Assumptions
 | # | Assumption |
@@ -583,11 +637,13 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 | A20 | English screens; Arabic transcripts shown right-to-left |
 | A21 | No call recordings, transcript only |
 | A22 | DNC limit bar is display only, default 5% |
+| A23 | A callback that cannot be placed within 30 minutes of the time asked waits for calling hours, if they are closed by then |
+| A24 | At most one extra call per round for a callback; a second callback asked on that extra call goes to Email CPV |
 
 ### Open points
 | # | Needed | From | Before |
 |---|---|---|---|
-| 1 | Sample of the call result sent to us (does it hold `id`, number and call time?) | Bot vendor | Finishing step 8 with the real format |
+| 1 | Answers to the 6 questions in `docs/BOT_RESULT_API.md` v2 (fields, a result for every call, own redialling off, can a callback change after the call, IP addresses, resending) | Bot vendor | Step 16 |
 | 2 | Sample error answers | Bot vendor | Step 16 |
 | 3 | Does the file name of a campaign ever change? | Bot vendor | Step 16 |
 | 4 | Does the DNC API also cover du numbers? If not, how do we treat them? | Etisalat, compliance | Step 16 |

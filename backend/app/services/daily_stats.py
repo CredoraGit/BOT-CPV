@@ -10,7 +10,15 @@ from sqlalchemy import ColumnElement, Date, Select, cast, delete, func, insert, 
 from sqlalchemy.orm import Session
 
 from app.core import clock
-from app.models import AttemptState, BotCallAttempt, CallOutcome, Case, DailyStat, DncResult
+from app.models import (
+    AttemptState,
+    BotCallAttempt,
+    CallOutcome,
+    Case,
+    DailyStat,
+    Disposition,
+    DncResult,
+)
 
 
 def today() -> date:
@@ -32,13 +40,20 @@ def first_day_with_cases(db: Session) -> date:
 
 
 _CONNECTED = BotCallAttempt.call_outcome == CallOutcome.CONNECTED
+# Until the dialer sends outcomes (plan, D18), these dispositions show that the customer spoke.
+_SPOKE = _CONNECTED | (
+    BotCallAttempt.call_outcome.is_(None)
+    & BotCallAttempt.disposition.in_(
+        [Disposition.SUCCESS, Disposition.FAILED, Disposition.CALLBACK]
+    )
+)
 CALL_TOTALS = {
     "calls": func.count(),
     # The calling system told us how it went.
-    "answered_calls": func.count(BotCallAttempt.call_outcome),
+    "answered_calls": func.count().filter(BotCallAttempt.call_outcome.in_(list(CallOutcome))),
     "connected_calls": func.count().filter(_CONNECTED),
-    "timed_calls": func.count(BotCallAttempt.duration_seconds).filter(_CONNECTED),
-    "call_seconds": func.coalesce(func.sum(BotCallAttempt.duration_seconds).filter(_CONNECTED), 0),
+    "timed_calls": func.count(BotCallAttempt.duration_seconds).filter(_SPOKE),
+    "call_seconds": func.coalesce(func.sum(BotCallAttempt.duration_seconds).filter(_SPOKE), 0),
 }
 # A call that certainly did not happen is not a call.
 PLACED = BotCallAttempt.state != AttemptState.NOT_PLACED

@@ -137,7 +137,7 @@ class Search(BaseModel):
 
     master_id: int | None = None
     filter: Literal[
-        "all", "progress", "success", "review", "retry", "email", "tech", "expiring"
+        "all", "progress", "success", "review", "retry", "callback", "email", "tech", "expiring"
     ] = "all"
     text: Annotated[str, Field(max_length=200)] = ""
     page: Annotated[int, Field(ge=0, le=10_000)] = 0
@@ -199,6 +199,25 @@ class HistoryOut(BaseModel):
     comment: str | None
 
 
+class CallLineOut(BaseModel):
+    number: int
+    at: datetime
+    result: str
+    tag: str
+    tone: str
+
+
+class CallsOut(BaseModel):
+    lines: list[CallLineOut]
+    retries: str
+
+
+class CallbackOut(BaseModel):
+    at: datetime
+    note: str | None
+    outside_hours: bool
+
+
 class TechErrorOut(BaseModel):
     reason: str
     maybe_contacted: bool
@@ -221,6 +240,8 @@ class CaseOut(BaseModel):
     tech_error: TechErrorOut | None
     failure_reason: str | None
     fields: list[FieldOut]
+    calls: CallsOut
+    callback: CallbackOut | None
     transcript: str | None
     history: list[HistoryOut]
 
@@ -273,6 +294,7 @@ def open_case(
         )
         for field in [*master.fields, *removed]
     ]
+    callback = view.callback(master.process)
     tech_error = None
     if case.status == CaseStatus.TECH_ERROR:
         tech_error = TechErrorOut(
@@ -296,6 +318,8 @@ def open_case(
         tech_error=tech_error,
         failure_reason=reason if case.review_reason == ReviewReason.CPV_FAILED else None,
         fields=fields,
+        calls=CallsOut(**asdict(view.calls(master.process))),
+        callback=CallbackOut(**asdict(callback)) if callback else None,
         transcript=transcript,
         history=[HistoryOut(**asdict(line)) for line in view.history()],
     )

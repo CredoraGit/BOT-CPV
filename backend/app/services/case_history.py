@@ -1,5 +1,8 @@
 """Turns what happened to a case into plain words for the history."""
 
+from datetime import datetime
+
+from app.core.clock import GST
 from app.models import CaseEvent, CaseStatus, DncResult, ReviewReason
 from app.workflow.recovery import REASONS
 
@@ -33,7 +36,8 @@ def describe(event: CaseEvent) -> tuple[str, str]:
     details = event.details or {}
     to = CaseStatus(event.to_status)
     call = f"Bot call attempt {details.get('attempt', '')}".strip()
-    outcome = OUTCOMES.get(event.reason, "not verified")
+    # Without the dialer's outcome (plan, D18) the vendor only says the call was not successful.
+    outcome = OUTCOMES.get(event.reason, "not successful")
     dnc = f"DNC check — {DNC[DncResult(details['dnc'])]}" if "dnc" in details else None
 
     if event.reason == "LATE_RESULT":
@@ -51,13 +55,25 @@ def describe(event: CaseEvent) -> tuple[str, str]:
         case S.BOT_CALL_QUEUED:
             if event.from_status == S.CPV_CALL_FAILED:
                 return "Retry is due — queued for bot", "info"
+            if event.from_status == S.CALLBACK_SCHEDULED:
+                return "Callback time reached — queued for bot", "info"
             return (dnc, "success") if dnc else ("Queued for bot", "info")
         case S.BOT_CALL_IN_PROGRESS:
+            if details.get("callback"):
+                hours = ", outside calling hours" if details.get("outside_hours") else ""
+                return f"{call} — calling back at the customer's request{hours}", "info"
             return f"{call} — calling", "info"
+        case S.CALLBACK_SCHEDULED:
+            return f"{call} — Call Back requested. {callback_line(details)}", "brand"
         case S.CPV_CALL_FAILED:
             return f"{call} — {outcome}", "warning"
         case S.EMAIL_CPV_QUEUED:
-            why = dnc or (f"{call} — {outcome}" if "attempt" in details else "Call limit reached")
+            if event.reason == "CALLBACK_LIMIT":
+                why = f"{call} — customer asked for another callback after the extra call"
+            else:
+                why = dnc or (
+                    f"{call} — {outcome}" if "attempt" in details else "Call limit reached"
+                )
             return f"{why}, Email CPV queued", "warning"
         case S.EMAIL_CPV_SENT:
             return "Email CPV sent", "info"
@@ -73,11 +89,29 @@ def describe(event: CaseEvent) -> tuple[str, str]:
             return "Email CPV — customer verified", "success"
 
 
+def when(value: str) -> str:
+    """Such as "22 Dec, 16:00", in Dubai time."""
+    at = datetime.fromisoformat(value).astimezone(GST)
+    return f"{at.day} {at:%b, %H:%M}"
+
+
+def callback_line(details: dict) -> str:
+    """Plan, section 2.11."""
+    retry, of = details.get("retry", 0), details.get("of", 0)
+    count = f"retry {retry} of {of}" if retry <= of else "one extra call, asked on the last call"
+    at = when(details["callback_at"])
+    return f"Callback scheduled for {at} at the customer's request ({count})"
+
+
 def _late_result(details: dict) -> str:
     match details.get("disposition"):
         case "SUCCESS":
             return "customer verified"
         case "FAILED":
             return "verification failed"
+        case "CALLBACK":
+            return "customer asked for a callback"
+        case "NOT_SUCCESSFUL":
+            return OUTCOMES.get(details.get("call_outcome"), "not successful")
         case _:
-            return OUTCOMES.get(details.get("call_outcome"), "not understood")
+            return "not understood"

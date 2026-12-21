@@ -45,7 +45,7 @@ input:focus,textarea:focus{outline:2px solid #8b5fbf;outline-offset:2px}
     </header>
 
     <div role="group" aria-label="Filter by status" style="display: flex; flex-wrap: wrap; gap: 8px">
-      <sc-for list="{{ chips }}" as="c" hint-placeholder-count="7">
+      <sc-for list="{{ chips }}" as="c" hint-placeholder-count="8">
         <button type="button" aria-pressed="{{ c.pressed }}" onClick="{{ c.pick }}" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid {{ c.border }}; background: {{ c.bg }}; color: {{ c.fg }}; font: 500 13px Jost, Arial, sans-serif; cursor: pointer; transition: all .12s">{{ c.label }}</button>
       </sc-for>
     </div>
@@ -115,6 +115,13 @@ input:focus,textarea:focus{outline:2px solid #8b5fbf;outline-offset:2px}
           <div style="padding: 12px 14px; border-radius: 10px; background: #fde8e6; color: #b42318; font-size: 13px; line-height: 18px"><strong>Failure reason (bot):</strong> {{ sel.reason }}</div>
         </sc-if>
 
+        <sc-if value="{{ sel.isCallback }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: #efe7fb; color: #4b2385; font-size: 13px; line-height: 18px">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="flex: none; margin-top: 1px"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4M12 14v3l2 1"></path></svg>
+            <div><strong>Callback scheduled: {{ sel.callbackAt }}</strong><br>At the customer's request. {{ sel.callbackNote }}</div>
+          </div>
+        </sc-if>
+
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
           <sc-for list="{{ sel.fields }}" as="f" hint-placeholder-count="6">
             <div style="display: flex; flex-direction: column; gap: 4px">
@@ -122,6 +129,21 @@ input:focus,textarea:focus{outline:2px solid #8b5fbf;outline-offset:2px}
               <input value="{{ f.v }}" readonly="{{ f.ro }}" aria-label="{{ f.k }}" style="height: 36px; border: 1px solid {{ f.border }}; border-radius: 6px; padding: 0 10px; font-family: {{ f.font }}; font-size: 13px; color: #333333; background: {{ f.bg }}">
             </div>
           </sc-for>
+        </div>
+
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px"><span style="font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5f6470">Calls</span><span style="font-size: 12px; color: #5f6470">{{ sel.retryText }}</span></div>
+          <div style="display: flex; flex-direction: column; border: 1px solid #c9cfda; border-radius: 6px">
+            <sc-for list="{{ sel.calls }}" as="c" hint-placeholder-count="2">
+              <div style="display: grid; grid-template-columns: 22px 64px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border-top: {{ c.line }}; font-size: 13px; line-height: 18px">
+                <span style="font-weight: 600; color: #5f6470">{{ c.n }}</span>
+                <span style="color: #5f6470">{{ c.time }}</span>
+                <span style="min-width: 0">{{ c.result }}</span>
+                <span style="display: inline-block; padding: 1px 8px; border-radius: 999px; background: {{ c.bg }}; color: {{ c.fg }}; font-size: 11px; font-weight: 600; white-space: nowrap">{{ c.tag }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="margin-top: 6px; font-size: 11px; line-height: 16px; color: #5f6470">Answered, no answer or busy is shown from phase 2, when the dialer sends it.</div>
         </div>
 
         <div>
@@ -152,12 +174,13 @@ class Component extends DCLogic {
     const S = {
       success: ['CPV success', '#e3f4ea', '#1f7a4d'], failed: ['CPV failed — review', '#fdf1dc', '#8a4b05'],
       retry: ['Call failed — retry 1/2', '#f4e9f3', '#6e236a'], queued: ['Queued', '#e5effb', '#1f5fae'],
-      calling: ['Bot calling', '#e5effb', '#1f5fae'], email: ['Email CPV sent', '#e5effb', '#1f5fae'], tech: ['Tech error', '#fde8e6', '#b42318']
+      calling: ['Bot calling', '#e5effb', '#1f5fae'], callback: ['Callback · 22 Dec 16:00', '#efe7fb', '#4b2385'], email: ['Email CPV sent', '#e5effb', '#1f5fae'], tech: ['Tech error', '#fde8e6', '#b42318']
     };
     const base = [
       { id: 'CPV-10422', name: 'Omar H.', ref: 'APP-558210', mobile: '•••••• 4821', st: 'failed', updated: '10:18', reason: 'Date of birth did not match the application.' },
       { id: 'CPV-10431', name: 'Priya N.', ref: 'APP-558244', mobile: '•••••• 1907', st: 'success', updated: '10:16' },
       { id: 'CPV-10433', name: 'Khalid A.', ref: 'APP-558250', mobile: '•••••• 6630', st: 'retry', updated: '10:12' },
+      { id: 'CPV-10436', name: 'Rashid K.', ref: 'APP-558257', mobile: '•••••• 3176', st: 'callback', updated: '10:42' },
       { id: 'CPV-10437', name: 'Maria S.', ref: 'APP-558262', mobile: '•••••• 2214', st: 'calling', updated: '10:11' },
       { id: 'CPV-10440', name: 'Faisal R.', ref: 'APP-558271', mobile: '•••••• 7745', st: 'email', updated: '10:05' },
       { id: 'CPV-10441', name: 'Anitha V.', ref: 'APP-558279', mobile: '•••••• 0392', st: 'failed', updated: '09:58', reason: 'Customer did not confirm the card product.' },
@@ -166,18 +189,24 @@ class Component extends DCLogic {
     ];
     const all = base.map((r) => (r.id === 'CPV-10422' && this.state.reinit) ? { ...r, st: 'queued', updated: 'now' } : r);
     const f = this.state.filter;
-    const match = (r) => f === 'all' || (f === 'progress' ? ['queued', 'calling', 'retry', 'email'].includes(r.st) : r.st === f);
+    const match = (r) => f === 'all' || (f === 'progress' ? ['queued', 'calling', 'retry', 'callback', 'email'].includes(r.st) : r.st === f);
     const rows = all.filter(match).map((r) => ({ ...r, status: S[r.st][0], sbg: S[r.st][1], sfg: S[r.st][2],
       rowBg: r.id === this.state.sel ? '#f4e9f3' : 'transparent', pick: () => this.setState({ sel: r.id, hist: false }) }));
-    const chipDefs = [['all', 'All'], ['progress', 'In progress'], ['success', 'Success'], ['failed', 'Manual review'], ['retry', 'Retrying'], ['email', 'Email CPV'], ['tech', 'Tech error']];
+    const chipDefs = [['all', 'All'], ['progress', 'In progress'], ['success', 'Success'], ['failed', 'Manual review'], ['retry', 'Retrying'], ['callback', 'Callback'], ['email', 'Email CPV'], ['tech', 'Tech error']];
     const chips = chipDefs.map(([k, l]) => { const on = k === f; return { label: l, pressed: on ? 'true' : 'false', bg: on ? '#6e236a' : '#ffffff', fg: on ? '#ffffff' : '#333333', border: on ? '#6e236a' : '#c9cfda', pick: () => this.setState({ filter: k }) }; });
     const r = all.find((x) => x.id === this.state.sel) || all[0];
-    const events = [
+    const isCallback = r.st === 'callback';
+    const events = isCallback ? [
+      { title: 'Case received via API (Power Automate)', time: '09:20', by: 'System', dot: '#8e95a3' },
+      { title: 'DNC check — not on DNC', time: '09:20', by: 'DNC API', dot: '#1f7a4d' },
+      { title: 'Bot call 1 — Call Not Success, retry 1 of 2', time: '09:22', by: 'Voice bot', dot: '#8a4b05' },
+      { title: 'Bot call 2 — Call Back requested', time: '10:42', by: 'Voice bot', dot: '#4b2385' },
+      { title: 'Callback scheduled for 22 Dec, 16:00 at the customer\'s request (retry 2 of 2)', time: '10:42', by: 'System', dot: '#4b2385' }
+    ] : [
       { title: 'Case received via API (Power Automate)', time: '09:12', by: 'System', dot: '#8e95a3' },
       { title: 'DNC check — not on DNC', time: '09:12', by: 'DNC API', dot: '#1f7a4d' },
-      { title: 'Bot call attempt 1 — no answer', time: '09:15', by: 'Voice bot', dot: '#8a4b05' },
-      { title: 'Bot call attempt 2 — connected', time: '10:15', by: 'Voice bot', dot: '#1f5fae' },
-      { title: 'Disposition: verification failed', time: '10:18', by: 'Voice bot', dot: '#b42318' },
+      { title: 'Bot call 1 — Call Not Success, retry 1 of 2', time: '09:15', by: 'Voice bot', dot: '#8a4b05' },
+      { title: 'Bot call 2 — Verification Failed', time: '10:18', by: 'Voice bot', dot: '#b42318' },
       { title: 'Moved to manual review', time: '10:18', by: 'System', dot: '#8a4b05' }
     ];
     if (r.id === 'CPV-10422' && this.state.reinit) {
@@ -185,9 +214,17 @@ class Component extends DCLogic {
       events.push({ title: 'Call re-initiated — queued for bot', time: 'now', by: 'QA Manager', dot: '#1f5fae' });
     }
     const failed = r.st === 'failed';
-    const sel = { ...r, status: S[r.st][0], sbg: S[r.st][1], sfg: S[r.st][2], failed, events: events.slice().reverse(),
+    const T = { ns: ['Not successful', '#fdf1dc', '#8a4b05'], fail: ['Verification failed', '#fde8e6', '#b42318'], cb: ['Call back', '#efe7fb', '#4b2385'], next: ['Planned', '#e5effb', '#1f5fae'] };
+    const callRows = isCallback
+      ? [[1, '09:22', 'Call Not Success', 'ns'], [2, '10:42', 'Customer asked to be called on 22 Dec at 16:00', 'cb'], [3, '22 Dec 16:00', 'Callback at the customer\'s request', 'next']]
+      : [[1, '09:15', 'Call Not Success', 'ns'], [2, '10:15', 'Date of birth did not match', 'fail']];
+    const calls = callRows.map(([n, time, result, k], i) => ({ n, time, result, tag: T[k][0], bg: T[k][1], fg: T[k][2], line: i ? '1px solid #c9cfda' : '0' }));
+    const sel = { ...r, status: S[r.st][0], sbg: S[r.st][1], sfg: S[r.st][2], failed, isCallback, events: events.slice().reverse(), calls,
+      callbackAt: 'Tue 22 Dec 2026, 16:00', callbackNote: 'This is outside calling hours: allowed because the customer asked for this time. The DNC check runs again before the call.',
+      retryText: isCallback ? 'Retries used: 2 of 2' : 'Retries used: 1 of 2',
       fields: [{ k: 'Customer Name', v: r.name }, { k: 'Mobile Number · masked', v: r.mobile, m: 1 }, { k: 'Emirates ID · masked', v: '•••• •••• •••• 7215', m: 1 }, { k: 'Date of Birth', v: '12/04/1988' }, { k: 'Product', v: 'Platinum Card' }, { k: 'Monthly Salary', v: '18,500' }].map((f) => { const ro = !!f.m || !failed; return { ...f, ro, border: ro ? '#c9cfda' : '#8e95a3', bg: ro ? '#f5f7fa' : '#ffffff', font: f.m ? "'JetBrains Mono', Consolas, monospace" : 'Inter, Arial, sans-serif' }; }),
-      transcript: 'Bot: Hello, this is a verification call from Credora on behalf of Emirates NBD.\nCustomer: Yes, speaking.\nBot: Could you confirm your date of birth, please?\nCustomer: It is the 21st of April, 1988.\nBot: Thank you. That does not match our records, so a colleague will review your application.' };
+      transcript: isCallback ? 'Bot: Hello, this is a verification call from Credora on behalf of Emirates NBD.\nCustomer: I am driving right now. Can you call me tomorrow at 4 pm?\nBot: Of course. We will call you tomorrow, 22 December, at 4 pm. Thank you.'
+        : 'Bot: Hello, this is a verification call from Credora on behalf of Emirates NBD.\nCustomer: Yes, speaking.\nBot: Could you confirm your date of birth, please?\nCustomer: It is the 21st of April, 1988.\nBot: Thank you. That does not match our records, so a colleague will review your application.' };
     const masters = ['Cards', 'Personal Loans', 'Auto Loans'].map((l) => { const on = l === this.state.master; return { label: l, sel: on ? 'true' : 'false', bg: on ? '#6e236a' : 'transparent', fg: on ? '#ffffff' : '#333333', pick: () => this.setState({ master: l }) }; });
     return {
       masters, chips, rows, empty: rows.length === 0, sel,

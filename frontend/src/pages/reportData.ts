@@ -58,6 +58,7 @@ export const DNC_TONES: Record<string, Tone> = {
 export const RESULT_TONES: Record<string, Tone> = {
   'Verification success': 'success',
   'Verification failed': 'warning',
+  'Call back': 'callback',
   'Call not successful': 'brand',
   'Tech error': 'danger',
 };

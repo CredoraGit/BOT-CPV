@@ -1,11 +1,13 @@
 import json
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.integrations import bot_result
 from mocks import main as mocks
 from mocks import scenarios
 
@@ -73,6 +75,7 @@ def check(vendors, number):
 
 def call(vendors, number="500000010", key=mocks.BOT_KEY, **changes):
     customer = {
+        "case_id": "CPV-10001",
         "customer_number": number,
         "customer_name": "Test Customer",
         "card_name": "Test Card",
@@ -153,32 +156,58 @@ def test_bot_answer_looks_like_the_sample(vendors, results):
 @pytest.mark.parametrize(
     ("ending", "expected"),
     [
-        ("10", [("CONNECTED", "SUCCESS")]),
-        ("11", [("CONNECTED", "FAILED")]),
-        ("12", [("NO_ANSWER", "NOT_SUCCESSFUL")]),
-        ("13", [("BUSY", "NOT_SUCCESSFUL")]),
+        ("10", ["Verification Success"]),
+        ("11", ["Verification Failed"]),
+        ("12", ["Call Not Success"]),
+        ("13", ["Call Not Success"]),
         ("15", []),
-        ("16", [("CONNECTED", "SUCCESS")] * 2),
-        ("17", [("CONNECTED", "SUCCESS")]),
+        ("16", ["Verification Success"] * 2),
+        ("17", ["Verification Success"]),
         ("18", []),
-        ("19", [("CONNECTED", "SUCCESS")]),
+        ("19", ["Verification Success"]),
         ("20", []),
-        ("21", [("CONNECTED", "SOMETHING_NEW")]),
+        ("21", ["Something New"]),
         ("22", []),
+        ("23", ["Call Back"]),
+        ("24", ["Call Back"]),
+        ("25", ["Call Back"]),
     ],
 )
 def test_every_bot_result(vendors, results, ending, expected):
+    """In the vendor's format: no call outcome and no call time (plan, D18)."""
     call(vendors, f"5000000{ending}")
     received = wait_for(results, len(expected))
-    assert [(r["call_outcome"], r["disposition"]) for r in received] == expected
+    assert [r["disposition"] for r in received] == expected
+    assert all("call_outcome" not in r and "called_at" not in r for r in received)
     assert all((path, key) == ("/bot", "bot") for path, key, _ in results)
+    for result in received:
+        # The platform must accept every word and field of it.
+        bot_result.parse(json.dumps(result).encode())
 
 
 def test_second_call_is_answered(vendors, results):
     for count in (1, 2):
         call(vendors, "500000014")
         received = wait_for(results, count)
-    assert [r["disposition"] for r in received] == ["NOT_SUCCESSFUL", "SUCCESS"]
+    assert [r["disposition"] for r in received] == ["Call Not Success", "Verification Success"]
+
+
+@pytest.mark.parametrize(
+    ("ending", "second"), [("23", "Verification Success"), ("24", "Call Back")]
+)
+def test_callbacks(vendors, results, ending, second):
+    for count in (1, 2):
+        call(vendors, f"5000000{ending}")
+        received = wait_for(results, count)
+    assert [r["disposition"] for r in received] == ["Call Back", second]
+    asked = datetime.fromisoformat(received[0]["callback_at"])
+    assert timedelta(minutes=4) < asked - datetime.now(UTC) <= timedelta(minutes=5)
+
+
+def test_callback_in_the_evening(vendors, results):
+    call(vendors, "500000025")
+    asked = datetime.fromisoformat(wait_for(results, 1)[0]["callback_at"])
+    assert (asked.hour, asked.minute, asked.utcoffset()) == (20, 0, timedelta(hours=4))
 
 
 def test_late_result_arrives_later(vendors, results):
