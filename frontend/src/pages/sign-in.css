@@ -4,6 +4,41 @@
   gap: 20px;
   animation: sign-in-fade 0.32s ease-out;
 }
+
+/* The page always fits the window: on a short screen the spaces and the card get smaller. */
+.sign-in-page {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  gap: clamp(12px, 2.4vh, 24px);
+  padding: clamp(16px, 3.2vh, 40px) clamp(20px, 4.5vw, 64px);
+}
+.sign-in-logo { width: clamp(130px, 13vw, 180px); }
+.sign-in-card { padding: 24px; }
+.sign-in-tagline {
+  font-size: clamp(22px, 2.4vw, 34px);
+  line-height: 1.15;
+}
+.sign-in-bottom {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+}
+@media (min-width: 761px) {
+  .sign-in-card { padding: clamp(24px, 4.4vh, 40px); }
+  /* One line at the bottom: the copyright in the middle, the platform name on the right. */
+  .sign-in-bottom {
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+  }
+  .sign-in-bottom footer { grid-area: 1 / 2; }
+  .sign-in-tagline { grid-area: 1 / 3; justify-self: end; }
+}
+@media (min-width: 761px) and (max-height: 760px) {
+  .sign-in-step { gap: 14px; }
+}
+
 @keyframes sign-in-fade {
   from {
     opacity: 0;
@@ -32,54 +67,145 @@
   will-change: transform;
 }
 
-/* One running cycle, 0.5 s. Arms and legs swing in opposite pairs, the body bounces twice. */
-.stride { animation: stride 0.25s ease-in-out infinite alternate; }
-.limb {
-  transform-box: view-box;
-  animation: 0.5s ease-in-out infinite alternate;
+/* The wind behind the card, on the side it comes from. */
+.card-wind {
+  position: absolute;
+  top: 0;
+  right: 100%;
 }
-.leg-front { transform-origin: 66px 96px; animation-name: swing-a; }
-.leg-back { transform-origin: 52px 96px; animation-name: swing-b; }
-.arm-front { transform-origin: 76px 68px; animation-name: reach; }
-.arm-back { transform-origin: 40px 68px; animation-name: swing-arm; }
+[data-dir='left'] .card-wind {
+  right: auto;
+  left: 100%;
+  transform: scaleX(-1);
+}
+
+/*
+  One running stride takes 0.48 s. Both legs use the same steps half a stride apart, and the
+  far arm swings against the near leg, like a person running. The near arm reaches for the card.
+*/
+.thigh, .shin, .upper, .fore, .grab, .antenna, .head, .belly {
+  transform-box: view-box;
+}
+.thigh, .shin, .upper, .fore {
+  animation: 0.48s linear infinite;
+}
+.leg-b, .arm-b { animation-delay: -0.24s; }
+.thigh.leg-a { transform-origin: 94px 116px; animation-name: thigh; }
+.thigh.leg-b { transform-origin: 80px 116px; animation-name: thigh; }
+.shin.leg-a { transform-origin: 94px 136px; animation-name: shin; }
+.shin.leg-b { transform-origin: 80px 136px; animation-name: shin; }
+.upper.arm-b { transform-origin: 70px 84px; animation-name: pump; }
+.fore.arm-b { transform-origin: 70px 101px; animation-name: pump-fore; }
+.upper.arm-a {
+  transform-origin: 106px 84px;
+  animation: reach 0.96s ease-in-out infinite;
+}
+.fore.arm-a {
+  transform-origin: 106px 101px;
+  animation: reach-fore 0.96s ease-in-out infinite;
+}
+.grab {
+  transform-origin: 106px 118px;
+  animation: grab 0.48s ease-in-out infinite alternate;
+}
+.stride { animation: stride 0.24s ease-in-out infinite alternate; }
+.head {
+  transform-origin: 92px 72px;
+  animation: head 0.48s ease-in-out infinite;
+}
 .antenna {
-  transform-box: view-box;
-  transform-origin: 48px 15px;
-  animation: antenna 0.25s ease-in-out infinite alternate;
+  transform-origin: 76px 17px;
+  animation: antenna 0.24s ease-in-out infinite alternate;
 }
-.belly {
+.bot-shadow {
   transform-box: fill-box;
   transform-origin: center;
+  animation: bot-shadow 0.24s ease-in-out infinite alternate;
 }
+.speed { animation: speed 0.6s linear infinite; }
+.s2 { animation-delay: -0.2s; }
+.s3 { animation-delay: -0.4s; }
+.dust {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dust 0.48s ease-out infinite;
+}
+.d2 { animation-delay: -0.16s; }
+.d3 { animation-delay: -0.32s; }
+.whoosh { animation: speed 0.5s linear infinite; }
+.w2 { animation-delay: -0.17s; }
+.w3 { animation-delay: -0.34s; }
+.belly { transform-box: fill-box; transform-origin: center; }
 [data-dir='left'] .belly { transform: scaleX(-1); }
 .blink {
   transform-box: fill-box;
   transform-origin: center;
   animation: blink 3.2s infinite;
 }
-@keyframes stride {
-  from { transform: translateY(0); }
-  to { transform: translateY(-5px); }
+
+/* Reach forward, plant under the body, push back, kick the heel up, and again. */
+@keyframes thigh {
+  0% { transform: rotate(-52deg); }
+  25% { transform: rotate(-12deg); }
+  50% { transform: rotate(38deg); }
+  75% { transform: rotate(4deg); }
+  100% { transform: rotate(-52deg); }
 }
-@keyframes swing-a {
-  from { transform: rotate(-28deg); }
-  to { transform: rotate(24deg); }
+@keyframes shin {
+  0% { transform: rotate(16deg); }
+  25% { transform: rotate(8deg); }
+  50% { transform: rotate(34deg); }
+  65% { transform: rotate(96deg); }
+  78% { transform: rotate(108deg); }
+  90% { transform: rotate(52deg); }
+  100% { transform: rotate(16deg); }
 }
-@keyframes swing-b {
-  from { transform: rotate(24deg); }
-  to { transform: rotate(-28deg); }
+@keyframes pump {
+  0% { transform: rotate(-58deg); }
+  50% { transform: rotate(52deg); }
+  100% { transform: rotate(-58deg); }
+}
+@keyframes pump-fore {
+  0% { transform: rotate(-100deg); }
+  50% { transform: rotate(-40deg); }
+  100% { transform: rotate(-100deg); }
 }
 @keyframes reach {
-  from { transform: rotate(-16deg); }
-  to { transform: rotate(10deg); }
+  0%, 100% { transform: rotate(-112deg); }
+  50% { transform: rotate(-88deg); }
 }
-@keyframes swing-arm {
-  from { transform: rotate(-24deg); }
-  to { transform: rotate(30deg); }
+@keyframes reach-fore {
+  0%, 100% { transform: rotate(-12deg); }
+  50% { transform: rotate(-34deg); }
+}
+@keyframes grab {
+  from { transform: scale(1.15) rotate(-12deg); }
+  to { transform: scale(0.75) rotate(14deg); }
+}
+@keyframes stride {
+  from { transform: translateY(2px); }
+  to { transform: translateY(-6px); }
+}
+@keyframes head {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
 }
 @keyframes antenna {
-  from { transform: rotate(-6deg); }
-  to { transform: rotate(8deg); }
+  from { transform: rotate(-12deg); }
+  to { transform: rotate(10deg); }
+}
+@keyframes bot-shadow {
+  from { transform: scaleX(1); opacity: 0.35; }
+  to { transform: scaleX(0.8); opacity: 0.2; }
+}
+@keyframes speed {
+  0% { transform: translateX(18px); opacity: 0; }
+  30% { opacity: 0.7; }
+  100% { transform: translateX(-26px); opacity: 0; }
+}
+@keyframes dust {
+  0% { transform: translateX(0) scale(0.3); opacity: 0.8; }
+  100% { transform: translateX(-26px) translateY(-8px) scale(1.4); opacity: 0; }
 }
 @keyframes blink {
   0%, 92%, 100% { transform: scaleY(1); }
@@ -87,5 +213,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drift, .stride, .limb, .antenna, .blink { animation: none; }
+  .drift, .stride, .thigh, .shin, .upper, .fore, .grab, .head, .antenna, .bot-shadow, .speed,
+  .dust, .whoosh, .blink { animation: none; }
 }

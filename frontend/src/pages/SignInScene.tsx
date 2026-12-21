@@ -25,101 +25,99 @@ function newRun(width: number, height: number, start: number, last?: Run): Run {
   }));
   return {
     dir,
-    from: dir === 1 ? -180 : width + 180,
-    end: width + 600,
-    speed: between(150, 190),
-    base: height * between(0.3, 0.7),
+    from: dir === 1 ? -200 : width + 200,
+    end: width + 650,
+    speed: between(165, 205),
+    base: height * between(0.28, 0.62),
     waves,
     start,
   };
 }
 
+// Kept clear of the logo at the top and the platform name at the bottom.
 function heightAt(run: Run, x: number, height: number) {
   const y = run.waves.reduce((sum, w) => sum + w.a * Math.sin(w.f * x + w.p), run.base);
-  return Math.min(height * 0.86, Math.max(height * 0.14, y));
+  return Math.min(height * 0.72, Math.max(height * 0.2, y));
 }
 
 function slopeAt(run: Run, x: number, height: number) {
   return (heightAt(run, x + 2, height) - heightAt(run, x - 2, height)) / 4;
 }
 
-// Distance behind the card, along the path.
-const DOTS = [88, 108, 124];
-const GAP = 205;
+// How far the robot runs behind the card, along the path.
+const GAP = 265;
 
 /** The moving background of the design: a robot chasing a payment card. Decoration only. */
 export function SignInScene() {
   const scene = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const bot = useRef<HTMLDivElement>(null);
-  const dots = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     const box = scene.current;
     if (!box || typeof requestAnimationFrame !== 'function') return;
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     let { width, height } = box.getBoundingClientRect();
+    const resized = new (window.ResizeObserver ?? class { observe() {} disconnect() {} })(() => {
+      ({ width, height } = box.getBoundingClientRect());
+    });
+    resized.observe(box);
     let run = newRun(width, height, performance.now());
     let frame = 0;
 
     const place = (now: number) => {
-      const travelled = still ? width * 0.62 + 180 : ((now - run.start) / 1000) * run.speed;
+      const travelled = still ? width * 0.62 + 200 : ((now - run.start) / 1000) * run.speed;
       const cardX = run.from + run.dir * travelled;
-      // The robot nearly catches up, then falls back a little: it looks alive, never mechanical.
-      const gap = GAP + (still ? 0 : 22 * Math.sin(now / 950));
-      const put = (el: HTMLElement | null | undefined, behind: number, turn: (angle: number) => string) => {
+      // Bursts of speed: the robot lunges and nearly grabs the card, which jumps away.
+      const surge = still ? 0 : Math.max(0, Math.sin(now / 1300)) ** 3;
+      const gap = GAP - 55 * surge + (still ? 0 : 10 * Math.sin(now / 410));
+      const dodge = 28 * surge * Math.sin(now / 160);
+      const put = (el: HTMLElement | null, behind: number, lift: number, turn: (angle: number) => string) => {
         if (!el) return;
         const x = cardX - run.dir * behind;
-        const y = heightAt(run, x, height);
+        const y = heightAt(run, x, height) - lift;
         const angle = (Math.atan(slopeAt(run, x, height)) * 180) / Math.PI;
         el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) ${turn(angle)}`;
       };
-      const wobble = still ? 0 : 4 * Math.sin(now / 260);
-      put(card.current, 0, (a) => `rotate(${a * 0.8 + wobble}deg)`);
-      DOTS.forEach((behind, i) => put(dots.current[i], behind, () => ''));
-      if (bot.current) bot.current.dataset.dir = run.dir === 1 ? 'right' : 'left';
-      put(bot.current, gap, (a) => `rotate(${a * 0.7 + 7 * run.dir}deg) scaleX(${run.dir})`);
+      const flutter = still ? 0 : 5 * Math.sin(now / 230) + 10 * surge * Math.sin(now / 90);
+      const side = run.dir === 1 ? 'right' : 'left';
+      for (const el of [card.current, bot.current]) if (el) el.dataset.dir = side;
+      put(card.current, 0, Math.abs(dodge), (a) => `rotate(${a * 0.8 + flutter}deg)`);
+      // Leaning into the run, more when it lunges.
+      put(bot.current, gap, 0, (a) => `rotate(${a * 0.7 + (12 + 8 * surge) * run.dir}deg) scaleX(${run.dir})`);
       return travelled - gap;
     };
 
     if (still) {
       place(0);
-      return;
+      return () => resized.disconnect();
     }
     const tick = (now: number) => {
       // Off the far side: wait a moment, then run again on a new path.
-      if (place(now) > run.end) {
-        ({ width, height } = box.getBoundingClientRect());
-        run = newRun(width, height, now + between(600, 2200), run);
-      }
+      if (place(now) > run.end) run = newRun(width, height, now + between(600, 2200), run);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      resized.disconnect();
+    };
   }, []);
 
   return (
-    <div ref={scene} aria-hidden="true" className="pointer-events-none absolute inset-0">
+    <div ref={scene} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <div className="drift top-[10%] left-[58%] h-14 w-55 bg-sidebar-active" />
       <div className="drift drift-2 top-[78%] left-[80%] h-14 w-35 bg-brand-hover" />
       <div className="drift drift-3 top-[84%] left-[36%] size-14 bg-sidebar-active" />
       <div className="drift drift-4 top-[18%] left-[88%] size-6 bg-accent" />
 
-      {[
-        'size-2.5 opacity-70',
-        'size-[7px] opacity-50',
-        'size-[5px] opacity-35',
-      ].map((look, i) => (
-        <div
-          key={look}
-          ref={(el) => {
-            dots.current[i] = el;
-          }}
-          className={`runner rounded-pill bg-on-sidebar-muted ${look}`}
-        />
-      ))}
-
       <div ref={card} className="runner">
+        {/* Wind behind the card. */}
+        <svg className="card-wind" width="90" height="86" viewBox="0 0 90 86" fill="none" strokeLinecap="round">
+          <path className="whoosh" d="M88 14H34" stroke="#e6cfe3" strokeWidth="3" />
+          <path className="whoosh w2" d="M84 40H10" stroke="#e6cfe3" strokeWidth="3" />
+          <path className="whoosh w3" d="M88 66H44" stroke="#e6cfe3" strokeWidth="3" />
+        </svg>
         <div className="relative h-[86px] w-[136px] overflow-hidden rounded-[12px] bg-brand-soft shadow-[0_12px_30px_rgba(45,27,78,.35)]">
           <div className="absolute inset-x-0 top-[54px] h-2.5 bg-accent" />
           <div className="absolute top-[18px] left-3.5 h-5 w-[26px] rounded-[4px] bg-[#d29bd0]" />
@@ -141,47 +139,88 @@ export function SignInScene() {
       </div>
 
       <div ref={bot} className="runner">
-        <div className="stride">
-          {/* Facing right: one arm reaches for the card, the other swings behind, legs run. */}
-          <svg width="116" height="126" viewBox="0 0 120 130" strokeLinecap="round" fill="none">
-            <g className="limb leg-back">
-              <path d="M52 96V117" stroke="#e3d3ec" strokeWidth="7" />
-              <path d="M50 120h9" stroke="#b98fc7" strokeWidth="6" />
+        {/*
+          Facing right. Each arm and leg has two parts that bend at the elbow or knee, so it can
+          run like a person: legs reach, push and kick back, the far arm pumps, the near arm grabs.
+        */}
+        <svg width="196" height="202" viewBox="0 0 170 175" strokeLinecap="round" fill="none">
+          <ellipse className="bot-shadow" cx="88" cy="167" rx="34" ry="5" fill="#2d1b4e" />
+          <g stroke="#e6cfe3" strokeWidth="2.5">
+            <path className="speed" d="M6 58H46" />
+            <path className="speed s2" d="M16 76H52" />
+            <path className="speed s3" d="M2 94H38" />
+          </g>
+          <g fill="#e3d3ec">
+            <circle className="dust" cx="54" cy="160" r="7" />
+            <circle className="dust d2" cx="38" cy="157" r="5" />
+            <circle className="dust d3" cx="66" cy="164" r="3.5" />
+          </g>
+
+          <g className="stride">
+            <g className="thigh leg-b">
+              <path d="M80 116V136" stroke="#e3d3ec" strokeWidth="9" />
+              <g className="shin leg-b">
+                <path d="M80 136V154" stroke="#e3d3ec" strokeWidth="9" />
+                <path d="M78 158h13" stroke="#8f6cc4" strokeWidth="9" />
+              </g>
+              <circle cx="80" cy="136" r="4.5" fill="#c9a6d6" />
             </g>
-            <g className="limb arm-back">
-              <path d="M40 68L20 84" stroke="#e3d3ec" strokeWidth="7" />
-              <circle cx="18" cy="86" r="5" fill="#b98fc7" />
+
+            <g className="upper arm-b">
+              <path d="M70 84V101" stroke="#e3d3ec" strokeWidth="8" />
+              <g className="fore arm-b">
+                <path d="M70 101V115" stroke="#e3d3ec" strokeWidth="8" />
+                <circle cx="70" cy="119" r="5.5" fill="#8f6cc4" />
+              </g>
+              <circle cx="70" cy="101" r="4.5" fill="#c9a6d6" />
             </g>
-            <rect x="36" y="58" width="44" height="40" rx="14" fill="#f4e9f3" />
-            {/* The C of the Credora logo. Turned back when the robot runs to the left, so it still reads. */}
+
+            <rect x="64" y="74" width="48" height="46" rx="17" fill="#f4e9f3" />
             <g className="belly">
               <path
-                transform="translate(58 78) scale(0.42) translate(-122.2 -121.3)"
+                transform="translate(88 97) scale(0.42) translate(-122.2 -121.3)"
                 fill="#6e236a"
                 d="M142.27,131.98c-3.71,6.43-10.65,10.76-18.61,10.76-11.86,0-21.47-9.61-21.47-21.47s9.61-21.48,21.47-21.48c7.86,0,14.73,4.22,18.47,10.52l-5.76,4.14c-2.42-4.53-7.21-7.61-12.71-7.61-7.96,0-14.42,6.46-14.42,14.42s6.46,14.42,14.42,14.42c5.6,0,10.45-3.18,12.84-7.85l5.77,4.14h0Z"
               />
             </g>
-            <g className="limb leg-front">
-              <path d="M66 96V117" stroke="#fff" strokeWidth="7" />
-              <path d="M64 120h10" stroke="#d29bd0" strokeWidth="6" />
+
+            <g className="thigh leg-a">
+              <path d="M94 116V136" stroke="#fff" strokeWidth="9" />
+              <g className="shin leg-a">
+                <path d="M94 136V154" stroke="#fff" strokeWidth="9" />
+                <path d="M92 158h14" stroke="#a47fd4" strokeWidth="9" />
+              </g>
+              <circle cx="94" cy="136" r="4.5" fill="#d29bd0" />
             </g>
-            <g className="antenna">
-              <path d="M48 15L42 4" stroke="#f4e9f3" strokeWidth="3" />
-              <circle cx="41" cy="4" r="4" fill="#a47fd4" />
+
+            <g className="head">
+              <g className="antenna">
+                <path d="M76 17L68 6" stroke="#f4e9f3" strokeWidth="3" />
+                <circle cx="67" cy="5" r="5" fill="#a47fd4" />
+              </g>
+              <rect x="56" y="16" width="72" height="56" rx="22" fill="#fff" />
+              <circle cx="63" cy="44" r="5.5" fill="#d29bd0" />
+              <rect x="72" y="28" width="50" height="31" rx="15.5" fill="#2d1b4e" />
+              {/* Determined eyes: the tops slant down towards the middle. */}
+              <g className="blink" fill="#d29bd0">
+                <path d="M80 38L92 42.5V48Q92 51 89 51H83Q80 51 80 48Z" />
+                <path d="M113 38L101 42.5V48Q101 51 104 51H110Q113 51 113 48Z" />
+              </g>
             </g>
-            <rect x="24" y="14" width="70" height="46" rx="18" fill="#fff" />
-            <circle cx="30" cy="37" r="4" fill="#d29bd0" />
-            <rect x="40" y="24" width="48" height="25" rx="12.5" fill="#2d1b4e" />
-            <g className="blink" fill="#d29bd0">
-              <rect x="54" y="31" width="9" height="11" rx="4.5" />
-              <rect x="71" y="31" width="9" height="11" rx="4.5" />
+
+            <g className="upper arm-a">
+              <path d="M106 84V101" stroke="#fff" strokeWidth="8" />
+              <g className="fore arm-a">
+                <path d="M106 101V114" stroke="#fff" strokeWidth="8" />
+                <g className="grab" stroke="#a47fd4" strokeWidth="4">
+                  <path d="M106 118l-5 7M106 118v8M106 118l5 7" />
+                </g>
+                <circle cx="106" cy="118" r="6" fill="#a47fd4" />
+              </g>
+              <circle cx="106" cy="101" r="4.5" fill="#d29bd0" />
             </g>
-            <g className="limb arm-front">
-              <path d="M76 68L100 66" stroke="#fff" strokeWidth="7" />
-              <path d="M100 66l8-8M100 66l10 3" stroke="#d29bd0" strokeWidth="5" />
-            </g>
-          </svg>
-        </div>
+          </g>
+        </svg>
       </div>
     </div>
   );

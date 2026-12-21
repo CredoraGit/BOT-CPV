@@ -45,13 +45,14 @@ export function SignIn({ step, onState, onRefresh }: Props) {
   if (step === 'DONE') return null;
   const Form = FORMS[step];
   return (
-    <div className="relative min-h-screen overflow-hidden bg-brand">
+    <div className="relative min-h-dvh overflow-hidden bg-brand">
       <title>Sign in — Credora CPV</title>
       <SignInScene />
-      <div className="relative z-1 flex min-h-screen flex-col gap-6 p-5 min-[761px]:px-16 min-[761px]:py-10">
-        <img src={logo} alt="Credora Financing Brokers L.L.C." className="block h-auto w-[180px]" />
+      {/* Sizes follow the window (sign-in.css), so everything fits without scrolling down to it. */}
+      <div className="sign-in-page relative z-1">
+        <img src={logo} alt="Credora Financing Brokers L.L.C." className="sign-in-logo block h-auto" />
         <main className={`flex flex-1 items-center ${step === 'LOGIN' ? 'justify-start' : 'justify-center'}`}>
-          <div className="w-full max-w-[420px] rounded-lg bg-surface-card p-6 shadow-[0_12px_40px_rgba(45,27,78,0.28)] min-[761px]:p-10">
+          <div className="sign-in-card w-full max-w-[420px] rounded-lg bg-surface-card shadow-[0_12px_40px_rgba(45,27,78,0.28)]">
             {/* The key starts every step with empty fields. */}
             <div key={step} className="sign-in-step">
               <Form send={send} busy={busy} error={error} />
@@ -72,13 +73,15 @@ export function SignIn({ step, onState, onRefresh }: Props) {
             </div>
           </div>
         </main>
-        {/* Written like the word "Credora" in the logo: geometric, mixed case, set tight. */}
-        <div className="self-end font-display text-[34px] leading-10 font-semibold tracking-[-0.5px] text-white">
-          Automated CPV Platform
+        <div className="sign-in-bottom">
+          {/* Written like the word "Credora" in the logo: geometric, mixed case, set tight. */}
+          <div className="sign-in-tagline font-display font-semibold tracking-[-0.5px] text-white">
+            Automated CPV Platform
+          </div>
+          <footer className="text-xs text-on-sidebar-muted">
+            © {new Date().getFullYear()} Credora Financing Brokers L.L.C. All rights reserved.
+          </footer>
         </div>
-        <footer className="-mt-3 text-center text-xs text-on-sidebar-muted">
-          © {new Date().getFullYear()} Credora Financing Brokers L.L.C. All rights reserved.
-        </footer>
       </div>
     </div>
   );
