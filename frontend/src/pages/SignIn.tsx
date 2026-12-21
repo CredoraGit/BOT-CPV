@@ -72,9 +72,13 @@ export function SignIn({ step, onState, onRefresh }: Props) {
             </div>
           </div>
         </main>
-        <div className="self-end font-display text-[28px] leading-8 font-medium tracking-[1px] text-white uppercase">
-          Automated CPV platform
+        {/* Written like the word "Credora" in the logo: geometric, mixed case, set tight. */}
+        <div className="self-end font-display text-[34px] leading-10 font-semibold tracking-[-0.5px] text-white">
+          Automated CPV Platform
         </div>
+        <footer className="-mt-3 text-center text-xs text-on-sidebar-muted">
+          © {new Date().getFullYear()} Credora Financing Brokers L.L.C. All rights reserved.
+        </footer>
       </div>
     </div>
   );

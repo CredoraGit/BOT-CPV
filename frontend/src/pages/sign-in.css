@@ -23,59 +23,69 @@
   to { transform: translate(40px, -30px); }
 }
 
-/* The card and dots run slightly ahead of the robot. */
-.delay-dot-1 { --ahead: -1.12s; }
-.delay-dot-2 { --ahead: -1.04s; }
-.delay-dot-3 { --ahead: -0.96s; }
-.delay-card { --ahead: -1.2s; }
-.lane {
+/* Placed by SignInScene on every frame; the path is worked out there. */
+.runner {
   position: absolute;
-  top: 44%;
+  top: 0;
   left: 0;
-  animation: flow-x 11s linear var(--ahead, 0s) infinite;
+  transform: translate(-400px, -400px);
+  will-change: transform;
 }
-.bob { animation: flow-y 2.8s ease-in-out var(--ahead, 0s) infinite alternate; }
-.tilt { animation: tilt 0.6s ease-in-out infinite alternate; }
-.lunge { animation: lunge 0.55s ease-in-out infinite alternate; }
-.arm {
+
+/* One running cycle, 0.5 s. Arms and legs swing in opposite pairs, the body bounces twice. */
+.stride { animation: stride 0.25s ease-in-out infinite alternate; }
+.limb {
+  transform-box: view-box;
+  animation: 0.5s ease-in-out infinite alternate;
+}
+.leg-front { transform-origin: 66px 96px; animation-name: swing-a; }
+.leg-back { transform-origin: 52px 96px; animation-name: swing-b; }
+.arm-front { transform-origin: 76px 68px; animation-name: reach; }
+.arm-back { transform-origin: 40px 68px; animation-name: swing-arm; }
+.antenna {
+  transform-box: view-box;
+  transform-origin: 48px 15px;
+  animation: antenna 0.25s ease-in-out infinite alternate;
+}
+.belly {
   transform-box: fill-box;
-  transform-origin: left center;
-  animation: grab 0.32s ease-in-out infinite alternate;
+  transform-origin: center;
 }
-.arm-lower {
-  animation-name: grab-lower;
-  animation-delay: -0.16s;
-}
+[data-dir='left'] .belly { transform: scaleX(-1); }
 .blink {
   transform-box: fill-box;
   transform-origin: center;
   animation: blink 3.2s infinite;
 }
-@keyframes flow-x {
-  from { transform: translateX(-220px); }
-  to { transform: translateX(max(1700px, 118vw)); }
+@keyframes stride {
+  from { transform: translateY(0); }
+  to { transform: translateY(-5px); }
 }
-@keyframes flow-y {
-  from { transform: translateY(-150px); }
-  to { transform: translateY(150px); }
+@keyframes swing-a {
+  from { transform: rotate(-28deg); }
+  to { transform: rotate(24deg); }
 }
-@keyframes tilt {
-  from { transform: rotate(-12deg) translateY(-6px); }
-  to { transform: rotate(10deg) translateY(6px); }
+@keyframes swing-b {
+  from { transform: rotate(24deg); }
+  to { transform: rotate(-28deg); }
 }
-@keyframes lunge {
-  from { transform: translateX(-10px) rotate(4deg); }
-  to { transform: translateX(34px) rotate(10deg); }
+@keyframes reach {
+  from { transform: rotate(-16deg); }
+  to { transform: rotate(10deg); }
 }
-@keyframes grab {
-  from { transform: rotate(-22deg); }
+@keyframes swing-arm {
+  from { transform: rotate(-24deg); }
+  to { transform: rotate(30deg); }
+}
+@keyframes antenna {
+  from { transform: rotate(-6deg); }
   to { transform: rotate(8deg); }
-}
-@keyframes grab-lower {
-  from { transform: rotate(22deg); }
-  to { transform: rotate(-8deg); }
 }
 @keyframes blink {
   0%, 92%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drift, .stride, .limb, .antenna, .blink { animation: none; }
 }
