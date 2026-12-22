@@ -236,7 +236,7 @@ function PowerAutomateCard({ process, master, fields }: CardProps) {
     ['process', process],
     ['cpv_master', master],
     ['submission_id', '…'],
-    ...fields.map((field) => [field.name, '…']),
+    ...fields.map((field) => [field.name, field.type === 'BOOKING_DATE' ? 'YYYY-MM-DD' : '…']),
   ].map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`);
   const json = `{\n${lines.join(',\n')}\n}`;
   const copy = async () => {

@@ -105,7 +105,7 @@ class World:
         self.db.commit()
         return process, master
 
-    def add(self, ending="10", process="ENBD", email="omar@example.com"):
+    def add(self, ending="10", process="ENBD", email="omar@example.com", **extra):
         self.count += 1
         data = {
             "process": process,
@@ -117,6 +117,7 @@ class World:
             "Agent": "A-7",
             # An empty value arrives as an empty text.
             "Email": email or "",
+            **extra,
         }
         case = cases.receive(self.db, self.client, data, None).case
         self.db.commit()

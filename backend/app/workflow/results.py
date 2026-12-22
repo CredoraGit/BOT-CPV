@@ -151,6 +151,7 @@ def _retry_or_email(db: Session, case: Case, attempt: BotCallAttempt, actor: Act
 
 def _keep_in_history(case: Case, attempt: BotCallAttempt, actor: Actor) -> None:
     """The case went on without this result, so its status does not change."""
+    case.last_activity_at = clock.now()
     case.events.append(
         CaseEvent(
             occurred_at=clock.now(),

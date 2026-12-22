@@ -1,10 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { Breadcrumb, ErrorNote } from '../components/ui';
 import { useLoad } from '../useLoad';
 import { CaseDetail } from './CaseDetail';
 import { CaseTable, SearchBox, useSearchText } from './CaseTable';
+import type { Dates } from './CaseTable';
+import { ALL_DAYS, DayRange, wrongOrder } from '../components/DayRange';
+import type { Days } from '../components/DayRange';
+
+const DATE_BYS = [
+  ['received', 'Received'],
+  ['last', 'Last activity'],
+  ['booking', 'Booking date'],
+] as const;
 
 const FILTERS = [
   ['all', 'All'],
@@ -37,14 +46,23 @@ function MasterCases({ masterId }: { masterId: number }) {
   const [params, setParams] = useSearchParams();
   const { typed, setTyped, text } = useSearchText();
   const [version, setVersion] = useState(0);
-  const detail = useRef<HTMLElement>(null);
+  const [by, setBy] = useState<Dates['by']>('received');
+  const [days, setDays] = useState<Days>(ALL_DAYS);
+  const dates: Dates = { by, from: days.from, to: days.to };
+  const [total, setTotal] = useState<number>();
+  const navigate = useNavigate();
   const wanted = params.get('status');
   const filter = FILTERS.find(([key]) => key === wanted)?.[0] ?? 'all';
+  const close = () => void navigate(`/cpv-masters/${masterId}/cases${filter === 'all' ? '' : `?status=${filter}`}`);
 
-  // On a narrow screen the case is above the list.
   useEffect(() => {
-    if (caseId) detail.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
-  }, [caseId]);
+    if (!caseId) return;
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [caseId, filter]);
+
+  const wrongDays = wrongOrder(days);
 
   if (error) {
     return (
@@ -100,31 +118,64 @@ function MasterCases({ masterId }: { masterId: number }) {
         ))}
       </div>
 
-      <div className="cases-layout">
-        <section aria-label="Cases" className="card rise min-w-0 overflow-hidden">
+      <div role="group" aria-label="Filter by date" className="date-bar">
+        <span className="date-bar-title">Date</span>
+        <div role="radiogroup" aria-label="Which date" className="date-switch">
+          {DATE_BYS.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={dates.by === key}
+              onClick={() => setBy(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <DayRange days={days} onChange={setDays} />
+        <span role="status" className="ml-auto text-[13px] text-ink-muted">
+          {wrongDays ? 'The From date is after the To date.' : total === undefined ? '' : `${total} ${total === 1 ? 'case' : 'cases'}`}
+        </span>
+      </div>
+
+      <section aria-label="Cases" className="card rise min-w-0 overflow-hidden">
+        {!wrongDays && (
           <CaseTable
-            key={`${filter} ${text}`}
+            key={`${filter} ${text} ${dates.by} ${dates.from} ${dates.to}`}
             masterId={masterId}
             filter={filter}
             text={text}
             selected={caseId}
             version={version}
-            empty={text ? 'No cases found.' : filter === 'all' ? 'No cases yet.' : 'No cases with this status.'}
+            dates={dates}
+            onTotal={setTotal}
+            empty={
+              text
+                ? 'No cases found.'
+                : dates.from || dates.to
+                  ? 'No cases in these dates.'
+                  : filter === 'all'
+                    ? 'No cases yet.'
+                    : 'No cases with this status.'
+            }
           />
+        )}
           {text && (
             <p className="border-t border-line px-4 py-3 text-xs text-ink-muted">
               Hidden (masked) values are only found when typed completely.
             </p>
           )}
-        </section>
-        <aside ref={detail} aria-label="Case detail" className={`card rise case-detail ${caseId ? 'is-open' : ''}`}>
-          {caseId ? (
-            <CaseDetail key={caseId} caseId={caseId} onChanged={() => setVersion((value) => value + 1)} />
-          ) : (
-            <p className="py-8 text-center text-ink-muted">Choose a case to see its details.</p>
-          )}
-        </aside>
-      </div>
+      </section>
+
+      {caseId && (
+        <>
+          <div className="case-backdrop" aria-hidden="true" onClick={close} />
+          <aside aria-label="Case detail" className="case-panel">
+            <CaseDetail key={caseId} caseId={caseId} onChanged={() => setVersion((value) => value + 1)} onClose={close} />
+          </aside>
+        </>
+      )}
     </div>
   );
 }

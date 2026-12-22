@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { guessType } from '../pages/FieldBuilder';
+import { dubaiToday } from '../components/DayRange';
 import { timeAgo } from '../pages/CpvMasters';
 import { dayRanges } from '../pages/Processes';
 import { open } from './open';
@@ -53,9 +54,6 @@ const base = {
         name: 'ENBD Cards',
         description: '',
         fields: FIELDS,
-        cases_today: 186,
-        cases_to_review: 6,
-        last_case_at: new Date().toISOString(),
         no_calls_because: 'Bot file name is missing',
         no_emails_because: 'The process has no Email CPV API',
         bot_campaign_id: 42,
@@ -70,6 +68,10 @@ const base = {
       { id: 2, name: 'EIB', master_count: 0 },
     ],
     tech_errors: 0,
+  },
+  'GET /cpv-masters/counts': {
+    masters: [{ master_id: 5, total: 1204, verified: 1011, pending: 140, today: 186 }],
+    total: 1204,
   },
 };
 const click = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }));
@@ -169,7 +171,13 @@ describe('CPV Masters', () => {
     fakeServer(base);
     const page = open('/cpv-masters');
     const row = (await screen.findByRole('rowheader', { name: /ENBD Cards/ })).closest('tr')!;
-    expect(row.textContent).toBe('ENBD CardsLast case just nowNo calls: Bot file name is missingNo emails: The process has no Email CPV APIENBD211866 pendingCasesEdit');
+    expect(row.textContent).toBe(
+      'ENBD CardsNo calls: Bot file name is missingNo emails: The process has no Email CPV APIENBD1,2041,01184%140186CasesEdit',
+    );
+    expect(screen.getByText('1,204 cases received')).toBeTruthy();
+    for (const gone of ['Fields', 'Masked', 'Review']) {
+      expect(screen.queryByRole('columnheader', { name: gone })).toBeNull();
+    }
     page.unmount();
 
     const calls = fakeServer({
@@ -179,6 +187,36 @@ describe('CPV Masters', () => {
     open('/cpv-masters');
     await screen.findByText(/There is nothing here yet/);
     expect(calls.map((call) => call.key)).not.toContain('GET /cpv-masters');
+  });
+
+  it('counts the cases received in the chosen dates', async () => {
+    const today = dubaiToday();
+    const calls = fakeServer({
+      ...base,
+      [`GET /cpv-masters/counts?date_from=${today}&date_to=${today}`]: {
+        masters: [{ master_id: 5, total: 0, verified: 0, pending: 0, today: 0 }],
+        total: 0,
+      },
+    });
+    open('/cpv-masters');
+    await screen.findByText('1,204 cases received');
+    await click('Today');
+    expect(await screen.findByText('0 cases received')).toBeTruthy();
+    const row = screen.getByRole('rowheader', { name: /ENBD Cards/ }).closest('tr')!;
+    expect(within(row).getByText('None')).toBeTruthy();
+    expect(row.textContent).not.toContain('%');
+    expect(calls.at(-1)!.key).toBe(`GET /cpv-masters/counts?date_from=${today}&date_to=${today}`);
+  });
+
+  it('does not count with the dates the wrong way round', async () => {
+    const calls = fakeServer({ ...base, 'GET /cpv-masters/counts?date_from=2026-12-20': base['GET /cpv-masters/counts'] });
+    open('/cpv-masters');
+    await screen.findByText('1,204 cases received');
+    fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-12-20' } });
+    fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-12-10' } });
+    expect(await screen.findByText('The From date is after the To date.')).toBeTruthy();
+    expect(calls.some((call) => call.key.includes('date_to=2026-12-10'))).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('builds fields, masks them and writes the JSON for Power Automate', async () => {

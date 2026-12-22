@@ -1,11 +1,11 @@
 """Cases for the people who work on them. Nobody sees more than their processes and rights."""
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from app.api.app.deps import ClientIp, Db, SignedInUser
@@ -141,6 +141,27 @@ class Search(BaseModel):
     ] = "all"
     text: Annotated[str, Field(max_length=200)] = ""
     page: Annotated[int, Field(ge=0, le=10_000)] = 0
+    # The date filter (plan v2.5, D26): which date, and Dubai days from and to, both included.
+    date_by: Literal["received", "last", "booking"] = "received"
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @model_validator(mode="after")
+    def _dates_in_order(self) -> "Search":
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValueError("The first date must not be after the last date.")
+        return self
+
+
+class ColumnOut(BaseModel):
+    name: str
+    type: str
+    masked: bool
+
+
+class AgingOut(BaseModel):
+    days: int
+    closed: bool
 
 
 class RowOut(BaseModel):
@@ -154,12 +175,19 @@ class RowOut(BaseModel):
     mobile: str
     status: StatusOut
     updated_at: datetime
+    received_at: datetime
+    last_activity_at: datetime
+    values: list[str]
+    booking: str
+    aging: AgingOut | None
 
 
 class CaseList(BaseModel):
     total: int
     page_size: int
     cases: list[RowOut]
+    # The fields of the CPV Master, when one was chosen; their values are in each row.
+    columns: list[ColumnOut] | None = None
 
 
 @router.post("/search")
@@ -168,9 +196,13 @@ def search(body: Search, db: Db, access: CurrentAccess) -> CaseList:
         masters = masters_for(db, access)
     else:
         masters = [_find_master(db, access, body.master_id)]
-    total, rows = case_view.search(db, access, masters, body.filter, body.text, body.page)
+    dates = case_view.Dates(body.date_by, body.date_from, body.date_to)
+    total, rows = case_view.search(db, access, masters, body.filter, body.text, body.page, dates)
     cases = [RowOut(**asdict(row)) for row in rows]
-    return CaseList(total=total, page_size=case_view.PAGE_SIZE, cases=cases)
+    columns = None
+    if body.master_id is not None:
+        columns = [ColumnOut(**asdict(c)) for c in case_view.columns(masters[0], access)]
+    return CaseList(total=total, page_size=case_view.PAGE_SIZE, cases=cases, columns=columns)
 
 
 # --- One case --------------------------------------------------------------------------------

@@ -39,6 +39,10 @@ ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
 }
 
 
+# Aging stops when a case reaches one of these (plan v2.5, D27).
+FINISHED = frozenset({S.CPV_SUCCESS, S.EMAIL_CPV_SENT, S.EMAIL_CPV_SUCCESS})
+
+
 def move(
     case: Case,
     to: CaseStatus,
@@ -55,7 +59,11 @@ def move(
     case.review_reason = ReviewReason(reason) if to is S.MANUAL_REVIEW else None
     case.failure_reason = reason if to is S.TECH_ERROR else None
     case.tries = 0
-    case.updated_at = clock.now()
+    case.updated_at = case.last_activity_at = clock.now()
+    if to not in FINISHED:
+        case.finished_at = None
+    elif case.finished_at is None or current not in FINISHED:
+        case.finished_at = case.updated_at
     event = CaseEvent(
         occurred_at=case.updated_at,
         from_status=current,

@@ -1,12 +1,15 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../auth';
+import { ALL_DAYS, DayRange, wrongOrder } from '../components/DayRange';
+import type { Days } from '../components/DayRange';
 import { SmallLockIcon } from '../components/icons';
 import { Badge, ButtonLink, ErrorNote } from '../components/ui';
 import { useLoad } from '../useLoad';
 import { MyMasters } from './MyMasters';
 
-export type FieldType = 'TEXT' | 'MOBILE' | 'EMAIL' | 'CUSTOMER_NAME' | 'REFERENCE';
+export type FieldType = 'TEXT' | 'MOBILE' | 'EMAIL' | 'CUSTOMER_NAME' | 'REFERENCE' | 'BOOKING_DATE';
 
 export interface MasterField {
   name: string;
@@ -30,9 +33,6 @@ export interface Master extends BotSettings {
   name: string;
   description: string;
   fields: MasterField[];
-  cases_today: number;
-  cases_to_review: number;
-  last_case_at: string | null;
   no_calls_because: string | null;
   no_emails_because: string | null;
 }
@@ -59,10 +59,31 @@ export function timeAgo(time: string, now = Date.now()): string {
   return days === 1 ? '1 day ago' : `${days} days ago`;
 }
 
-function ReviewBadge({ master }: { master: Master }) {
-  if (!master.last_case_at) return <span className="text-ink-muted">–</span>;
-  if (master.cases_to_review === 0) return <Badge tone="success">All clear</Badge>;
-  return <Badge tone="warning">{master.cases_to_review} pending</Badge>;
+/** Of the cases received in the chosen days (plan v2.6). */
+export interface MasterCounts {
+  master_id: number;
+  total: number;
+  verified: number;
+  /** Not finished yet, also manual review and tech errors. */
+  pending: number;
+  /** Received today, whatever the days chosen. */
+  today: number;
+}
+
+interface Counts {
+  masters: MasterCounts[];
+  total: number;
+}
+
+const NO_COUNTS = { total: 0, verified: 0, pending: 0, today: 0 };
+const number = (value: number) => value.toLocaleString('en-US');
+
+function countsAddress(days: Days): string {
+  const query = new URLSearchParams();
+  if (days.from) query.set('date_from', days.from);
+  if (days.to) query.set('date_to', days.to);
+  const text = query.toString();
+  return `/cpv-masters/counts${text ? `?${text}` : ''}`;
 }
 
 const SAMPLE = {
@@ -83,6 +104,9 @@ export function CpvMasters() {
 
 function AdminList() {
   const { data, error } = useLoad<MastersPage>('/cpv-masters');
+  const [days, setDays] = useState<Days>(ALL_DAYS);
+  const wrongDays = wrongOrder(days);
+  const { data: counts, error: countsError } = useLoad<Counts>(countsAddress(wrongDays ? ALL_DAYS : days), { every: 30_000 });
   return (
     <div className="page">
       <title>CPV Master — Credora CPV</title>
@@ -103,9 +127,23 @@ function AdminList() {
         </div>
       )}
       {data && (
+        <div role="group" aria-label="Filter by date" className="date-bar">
+          <span className="date-bar-title">Received</span>
+          <DayRange days={days} onChange={setDays} />
+          <span role="status" className="ml-auto text-[13px] text-ink-muted">
+            {wrongDays
+              ? 'The From date is after the To date.'
+              : counts
+                ? `${number(counts.total)} ${counts.total === 1 ? 'case' : 'cases'} received`
+                : ''}
+          </span>
+        </div>
+      )}
+      {countsError && <ErrorNote>{countsError}</ErrorNote>}
+      {data && (
         <div className="flex flex-wrap items-start gap-6">
           <section className="card rise min-w-0 flex-[3_1_560px] overflow-x-auto">
-            <MasterTable masters={data.masters} />
+            <MasterTable masters={data.masters} counts={wrongDays ? undefined : counts?.masters} />
           </section>
           <InboundCard />
         </div>
@@ -114,7 +152,7 @@ function AdminList() {
   );
 }
 
-function MasterTable({ masters }: { masters: Master[] }) {
+function MasterTable({ masters, counts }: { masters: Master[]; counts?: MasterCounts[] }) {
   if (masters.length === 0) {
     return (
       <p className="px-5 py-8 text-center text-ink-muted">
@@ -122,27 +160,35 @@ function MasterTable({ masters }: { masters: Master[] }) {
       </p>
     );
   }
+  const byMaster = new Map(counts?.map((count) => [count.master_id, count]));
+  const shown = (value: number) => (counts ? number(value) : '…');
   return (
-    <table className="data-table hover-rows min-w-[640px]">
+    <>
+    <table className="data-table hover-rows min-w-[700px]">
       <thead>
         <tr>
-          <th scope="col" className="w-[28%]">CPV Master</th>
-          <th scope="col" className="w-[16%]">Process</th>
-          <th scope="col" className="w-[10%] text-right">Fields</th>
-          <th scope="col" className="w-[11%] text-right">Masked</th>
-          <th scope="col" className="w-[10%] text-right">Today</th>
-          <th scope="col" className="w-[13%]">Review</th>
-          <th scope="col" className="w-[12%] text-right">Actions</th>
+          <th scope="col" className="w-[26%]">CPV Master</th>
+          <th scope="col" className="w-[13%]">Process</th>
+          <th scope="col" className="w-[12%] text-right" title="Cases received in the chosen dates">
+            Total cases
+          </th>
+          <th scope="col" className="w-[14%] text-right" title="CPV success or Email CPV success">
+            Verified
+          </th>
+          <th scope="col" className="w-[12%] text-right" title="Not finished yet, also manual review and tech errors">
+            Pending
+          </th>
+          <th scope="col" className="w-[9%] text-right">Today</th>
+          <th scope="col" className="w-[14%] text-right">Actions</th>
         </tr>
       </thead>
       <tbody>
-        {masters.map((master) => (
+        {masters.map((master) => {
+          const count = byMaster.get(master.id) ?? NO_COUNTS;
+          return (
           <tr key={master.id}>
             <th scope="row" className="font-normal">
               <div className="font-semibold">{master.name}</div>
-              <div className="mt-0.5 text-xs text-ink-muted">
-                {master.last_case_at ? `Last case ${timeAgo(master.last_case_at)}` : 'No cases yet'}
-              </div>
               {master.no_calls_because && (
                 <div className="mt-0.5 text-xs font-medium text-warning">No calls: {master.no_calls_because}</div>
               )}
@@ -153,12 +199,23 @@ function MasterTable({ masters }: { masters: Master[] }) {
             <td>
               <Badge tone="brand">{master.process_name}</Badge>
             </td>
-            <td className="text-right">{master.fields.length}</td>
-            <td className="text-right">{master.fields.filter((field) => field.masked).length}</td>
-            <td className="text-right">{master.cases_today}</td>
-            <td>
-              <ReviewBadge master={master} />
+            <td className="text-right font-semibold">{shown(count.total)}</td>
+            <td className="text-right whitespace-nowrap">
+              <span className="font-semibold text-success">{shown(count.verified)}</span>
+              {counts && count.total > 0 && (
+                <span className="ml-1.5 text-xs text-ink-muted">{Math.round((count.verified / count.total) * 100)}%</span>
+              )}
             </td>
+            <td className="text-right">
+              {!counts ? (
+                '…'
+              ) : count.pending ? (
+                <Badge tone="warning">{number(count.pending)}</Badge>
+              ) : (
+                <Badge tone="success">None</Badge>
+              )}
+            </td>
+            <td className="text-right">{shown(count.today)}</td>
             <td className="text-right whitespace-nowrap">
               <Link className="text-link mr-4" to={`/cpv-masters/${master.id}/cases`} aria-label={`Cases of ${master.name}`}>
                 Cases
@@ -168,9 +225,15 @@ function MasterTable({ masters }: { masters: Master[] }) {
               </Link>
             </td>
           </tr>
-        ))}
+          );
+        })}
       </tbody>
     </table>
+    <p className="border-t border-line px-4 py-2.5 text-xs text-ink-muted">
+      Counted from cases received in the chosen dates. Pending: not finished yet, also manual review and tech errors.
+      Today: received today.
+    </p>
+    </>
   );
 }
 

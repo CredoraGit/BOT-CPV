@@ -1,6 +1,6 @@
 # CPV Calling Platform: Version 1 Plan
 
-**Status: v2.4, APPROVED on 21 Dec 2026 and built as step 15b. v2.3 was approved on 16 Dec 2026 (vendor decisions of 17 Dec added as D11 to D15). v2.4 adds the bot vendor's dispositions and customer callbacks, decided on 21 Dec 2026 (section 0.3, D16 to D22), built as step 15b before step 16. 21 Dec: results carry our `case_id` instead of the vendor's `id` (D23).**
+**Status: v2.6, APPROVED on 22 Dec 2026 and built as step 15d: CPV Master list with date filter and totals (section 0.5, D29 to D31). v2.5 was APPROVED on 22 Dec 2026 and built as step 15c: richer cases list (section 0.4, D24 to D28). v2.4 was APPROVED on 21 Dec 2026 and built as step 15b. v2.3 was approved on 16 Dec 2026 (vendor decisions of 17 Dec added as D11 to D15). v2.4 adds the bot vendor's dispositions and customer callbacks, decided on 21 Dec 2026 (section 0.3, D16 to D22), built as step 15b before step 16. 21 Dec: results carry our `case_id` instead of the vendor's `id` (D23).**
 
 **Source of truth: the Claude Design canvas "CPV platform screens" and the Credora design system** (imported into `design/` on 16 Dec 2026, version `1797403758-e4b2`). If this plan and the design disagree, the design wins, except where section 0.2 says otherwise and you approve it.
 
@@ -77,6 +77,40 @@ The bot vendor sends four dispositions, a failure reason, the transcript and, wh
 | Customer callback | Not planned | New status **Callback scheduled**; we call again at the time the customer asked **[D19 to D22]** |
 | Dashboard | - | "Callbacks pending" in Needs attention; connect rate "—" until outcomes arrive |
 | Cases screen | Status, history | Callback status and filter chip, callback box, **Calls** list per case |
+
+### 0.4 v2.4 to v2.5 (richer cases list, 22 Dec 2026)
+
+The cases list of a CPV Master shows every field, the dates that matter and the aging of each case. The design was approved on 22 Dec 2026 (draft canvas, "Cases").
+
+| Area | v2.4 | v2.5 |
+|---|---|---|
+| Columns | Case, Customer, Mobile, Status, Updated | **Case** (stays on screen), **CPV status**, **every field** in the field builder's order (masked as before), **Aging**, **Received**, **Last activity**. The table scrolls sideways |
+| Case details | Panel beside the list | Panel that slides in from the right, with a close button, so the wide table keeps its room |
+| Date filter | None | Choose the date: **Received**, **Last activity** or **Booking date**; then All dates, Today, Last 7 days, This month, or From–To. Dubai dates. Works together with the status chips and the search **[D26]** |
+| Field types | Text, Mobile, Email, Customer name, Reference | Adds **Booking date**, at most one per CPV Master, not required **[D24]** |
+| Booking date | - | Read only as `YYYY-MM-DD`. Any other value is kept as received and shown "not valid", with no aging. The case is never refused for it **[D25]** |
+| Aging | - | Whole days (Dubai) from the booking date to today. For a finished case, to the day it finished: CPV success, Email CPV sent or Email CPV success. Manual review, tech errors and the rest keep counting. 0–3 days grey, 4–7 amber, 8 or more red **[D27]** |
+| Last activity | "Updated" (last status change) | The time of the case's latest history line |
+| Database | - | `cases` gains `booking_date` (a date, not encrypted, so it can be filtered and counted; the field itself stays encrypted with the others), `last_activity_at` and `finished_at`, with indexes for the date filter. The migration fills them for existing cases **[D28]** |
+
+- **A masked Booking date field** stays hidden for people who may not see masked values; its aging (a number of days) is still shown **[A25]**.
+- **Setting or changing the Booking date field** on a CPV Master fills the booking date of that master's existing cases from their stored values. A QA correction of the field in manual review updates it as well **[A26]**.
+- The CPV report and the dashboard do not change in this step.
+
+### 0.5 v2.5 to v2.6 (CPV Master list, 22 Dec 2026)
+
+The Admin's CPV Master list shows how many cases each CPV Master has and how far they are. The design was approved on 22 Dec 2026 (draft canvas, "CPV Master").
+
+| Area | v2.5 | v2.6 |
+|---|---|---|
+| Columns | CPV Master (with "Last case … ago"), Process, Fields, Masked, Today, Review, Actions | CPV Master, Process, **Total cases**, **Verified** (with its share of the total), **Pending**, Today, Actions |
+| Date filter | None | By **received date** only: All dates, Today, Last 7 days, This month, or From–To. Dubai days. Shows the total received over all CPV Masters **[D29]** |
+| Verified | - | CPV success or Email CPV success **[D30]** |
+| Pending | Review: cases in manual review | Every case not finished yet: queued, calling, retrying, callback, Email CPV queued, manual review and tech errors. Finished are CPV success, Email CPV sent and Email CPV success **[D31]** |
+| Today | Received today | Unchanged: received today, whatever the date filter |
+
+- Total, Verified and Pending count the cases **received** in the chosen dates. So "Last 7 days" with Pending 140 means 140 of that week's cases are still open.
+- The counts are made in the database from the case status and received time, without reading any customer data. The User's CPV Master cards and the dashboard do not change.
 
 ---
 
@@ -237,7 +271,7 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 - UAE mobiles are normalised: `050 123 4567`, `971501234567` and `00971501234567` all become `+971501234567`.
 
 ### 2.7 Fields and masking
-- **Field types [D3, R13]:** every CPV Master has exactly one **Mobile** and one **Customer name**, and at most one **Email** and one **Reference**. Everything else is Text. The case list, report and search use these types.
+- **Field types [D3, R13]:** every CPV Master has exactly one **Mobile** and one **Customer name**, and at most one **Email**, one **Reference** and one **Booking date** (v2.5). Everything else is Text. The case list, report and search use these types.
 - A field with **Mask** ticked shows only the last 4 characters, e.g. `•••••• 4821`. Values of 8 characters or fewer are fully hidden, and emails show as `c••••••@example.com`. **[R6]**
 - Admins always see full values. A User sees them only for processes where **View masked data** is ON.
 - Masking is applied in the API layer to every response: cases, history, transcripts, failure reasons, report drawer and **exports**. **[R5]**
@@ -536,6 +570,8 @@ cpv-platform/
 | 14 | 90-day deletion, backups, load and security tests | A restore from backup is proven |
 | 15 | Coolify deployment, Power Automate connection | Full flow works on the test site using mocks |
 | 15b | **v2.4:** vendor dispositions, optional outcome and call time, customer callbacks, screens as approved, practice bot and test numbers updated | Each of the four dispositions moves a case as in 2.10; a callback is placed at the time asked, also outside hours, and honoured on the last call; tests pass; test site updated |
+| 15c | **v2.5:** cases list with every field, CPV status, date filter, received, last activity and aging; Booking date field type; case details as a slide-in panel | Aging and the date filter give the right cases for every date choice, also finished, invalid and masked booking dates; masked values stay hidden; tests pass; test site updated |
+| 15d | **v2.6:** CPV Master list with date filter, Total cases, Verified, Pending; Fields, Masked, Review and last-case time removed | The three counts are right for every period, also with no cases; tests pass; test site updated |
 | 16 | Connect real DNC, bot and email APIs, one by one | Each is tested on internal numbers, then one bank pilots |
 
 AAFAQ is in your original brief but not in the design. It can be added later on screen, with no code.
@@ -615,6 +651,14 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 | D21 | A callback asked on the last allowed call is still honoured (one extra call) |
 | D22 | No limit on how far ahead a callback may be; the DNC check stays before every callback |
 | D23 | BulkSend already has its own `id`, so we send our case number as `case_id` in BulkSend and the vendor returns it in the result; matching uses `case_id` + customer number (21 Dec 2026) |
+| D24 | A **Booking date** field type marks the field aging is counted from; at most one per CPV Master (22 Dec 2026) |
+| D25 | The booking date arrives as `YYYY-MM-DD` only; anything else is "not valid" and has no aging (22 Dec 2026) |
+| D26 | One date filter with a choice of Received, Last activity or Booking date (22 Dec 2026) |
+| D27 | Aging stops on the day a case finished; open cases count to today (22 Dec 2026) |
+| D28 | The booking date is also kept as a plain date on the case, so it can be filtered and aged without decrypting every case |
+| D29 | The CPV Master list has a date filter on the received date only (22 Dec 2026) |
+| D30 | Verified on the CPV Master list = CPV success or Email CPV success (22 Dec 2026) |
+| D31 | Pending on the CPV Master list = every case not finished, including manual review and tech errors (22 Dec 2026) |
 
 ### Assumptions
 | # | Assumption |
@@ -639,6 +683,8 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 | A22 | DNC limit bar is display only, default 5% |
 | A23 | A callback that cannot be placed within 30 minutes of the time asked waits for calling hours, if they are closed by then |
 | A24 | At most one extra call per round for a callback; a second callback asked on that extra call goes to Email CPV |
+| A25 | A masked Booking date stays hidden, but its aging in days is shown |
+| A26 | Setting the Booking date field on a CPV Master fills it for that master's existing cases; a QA correction updates it |
 
 ### Open points
 | # | Needed | From | Before |

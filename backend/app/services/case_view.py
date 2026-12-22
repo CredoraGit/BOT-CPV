@@ -3,7 +3,7 @@
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -83,6 +83,24 @@ class Status:
 
 
 @dataclass(frozen=True)
+class Column:
+    """One field of the CPV Master, as a column of its case list (plan v2.5)."""
+
+    name: str
+    type: str
+    # Hidden for this person.
+    masked: bool
+
+
+@dataclass(frozen=True)
+class Aging:
+    """Days since the booking date; it stops on the day the case finished (D27)."""
+
+    days: int
+    closed: bool
+
+
+@dataclass(frozen=True)
 class Row:
     id: int
     number: str
@@ -94,6 +112,13 @@ class Row:
     mobile: str
     status: Status
     updated_at: datetime
+    received_at: datetime
+    last_activity_at: datetime
+    # Every field of the master, in the columns' order; hidden values masked.
+    values: list[str]
+    # "none" without a Booking date field or value, "valid" or "invalid" (D25).
+    booking: str
+    aging: Aging | None
 
 
 # --- List ------------------------------------------------------------------------------------
@@ -143,9 +168,39 @@ def value_of(case: Case, master: CpvMaster, type_: FieldType, access: Access) ->
     return value if access.sees(field, case.process_id) else mask(value)
 
 
+def columns(master: CpvMaster, access: Access) -> list[Column]:
+    return [
+        Column(f.name, f.field_type, not access.sees(f, master.process_id)) for f in master.fields
+    ]
+
+
+def aging(case: Case) -> Aging | None:
+    if case.booking_date is None:
+        return None
+    end = case.finished_at or clock.now()
+    days = (end.astimezone(clock.GST).date() - case.booking_date).days
+    return Aging(max(0, days), case.finished_at is not None)
+
+
+def booking_state(case: Case, master: CpvMaster) -> str:
+    field = next((f for f in master.fields if f.field_type == FieldType.BOOKING_DATE), None)
+    if field is None or not case.field_values.get(field.name):
+        return "none"
+    return "valid" if case.booking_date else "invalid"
+
+
 def rows(
     db: Session, access: Access, masters: dict[int, CpvMaster], cases: Sequence[Case]
 ) -> list[Row]:
+    def shown(case: Case, master: CpvMaster) -> list[str]:
+        values = case.field_values
+        return [
+            values.get(f.name, "")
+            if access.sees(f, case.process_id)
+            else mask(values.get(f.name, ""))
+            for f in master.fields
+        ]
+
     def row(case: Case, status: Status) -> Row:
         master = masters[case.cpv_master_id]
         return Row(
@@ -159,17 +214,53 @@ def rows(
             mobile=value_of(case, master, FieldType.MOBILE, access),
             status=status,
             updated_at=case.updated_at,
+            received_at=case.inserted_at,
+            last_activity_at=case.last_activity_at,
+            values=shown(case, master),
+            booking=booking_state(case, master),
+            aging=aging(case),
         )
 
     return [row(*pair) for pair in zip(cases, statuses(db, cases, masters), strict=True)]
 
 
+@dataclass(frozen=True)
+class Dates:
+    """The date filter of the case list (plan v2.5, D26). Dubai days, both included."""
+
+    by: str = "received"
+    start: date | None = None
+    end: date | None = None
+
+
+def _in_dates(dates: Dates) -> list:
+    if dates.by == "booking":
+        column = Case.booking_date
+        start, end = dates.start, dates.end
+    else:
+        column = Case.last_activity_at if dates.by == "last" else Case.inserted_at
+        start = clock.midnight(dates.start) if dates.start else None
+        end = clock.midnight(dates.end + timedelta(days=1)) if dates.end else None
+    where = []
+    if start is not None:
+        where.append(column >= start)
+    if end is not None:
+        where.append(column <= end if dates.by == "booking" else column < end)
+    return where
+
+
 def search(
-    db: Session, access: Access, masters: Iterable[CpvMaster], filter_: str, text: str, page: int
+    db: Session,
+    access: Access,
+    masters: Iterable[CpvMaster],
+    filter_: str,
+    text: str,
+    page: int,
+    dates: Dates = Dates(),
 ) -> tuple[int, list[Row]]:
-    """One page of the cases of these masters, the last changed first, and how many there are."""
+    """One page of the cases of these masters, the latest activity first, and how many there are."""
     by_id = {master.id: master for master in masters}
-    where = [Case.cpv_master_id.in_(by_id)]
+    where = [Case.cpv_master_id.in_(by_id), *_in_dates(dates)]
     if filter_ == EXPIRING:
         where.append(deleted_soon())
     elif FILTERS[filter_]:
@@ -183,7 +274,7 @@ def search(
     cases = db.scalars(
         select(Case)
         .where(*where)
-        .order_by(Case.updated_at.desc(), Case.id.desc())
+        .order_by(Case.last_activity_at.desc(), Case.id.desc())
         .limit(PAGE_SIZE)
         .offset(page * PAGE_SIZE)
     ).all()

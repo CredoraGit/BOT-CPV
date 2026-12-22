@@ -276,9 +276,8 @@ def test_figures_on_the_master_list(send, client, db, moving_clock):
     send(body(submission_id="2", **{"Mobile Number": "1"}))
     client.headers["X-Requested-With"] = "cpv"
     sign_in(client, add_user(db, "admin@example.com", Role.ADMIN))
-    master = client.get("/api/app/cpv-masters").json()["masters"][0]
-    assert (master["cases_today"], master["cases_to_review"]) == (1, 1)
-    assert master["last_case_at"] is not None
+    master = client.get("/api/app/cpv-masters/counts").json()["masters"][0]
+    assert (master["today"], master["total"], master["pending"]) == (1, 2, 2)
 
 
 @pytest.mark.parametrize(

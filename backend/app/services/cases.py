@@ -2,10 +2,10 @@
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,10 +23,11 @@ from app.models import (
     Process,
     ReviewReason,
 )
+from app.services import booking
 from app.services.api_clients import actor_of
 from app.services.audit import SYSTEM, AuditAction, record
 from app.services.case_search import tokens_for
-from app.workflow.status import move
+from app.workflow.status import FINISHED, move
 
 ROUTING = ("process", "cpv_master", "submission_id")
 # Microsoft Forms allows answers of up to 4,000 characters.
@@ -188,6 +189,8 @@ def set_values(case: Case, fields: dict[str, CpvMasterField], values: dict[str, 
     case.search_tokens = tokens_for(values)
     case.mobile = contact(FieldType.MOBILE, normalise_mobile)
     case.email = contact(FieldType.EMAIL, normalise_email)
+    # Not valid: kept as received, with no aging. The case is still called (D25).
+    case.booking_date = contact(FieldType.BOOKING_DATE, booking.parse)
     return invalid
 
 
@@ -205,20 +208,38 @@ def _new_case(
     return Received(case, True, missing, invalid)
 
 
+VERIFIED = (CaseStatus.CPV_SUCCESS, CaseStatus.EMAIL_CPV_SUCCESS)
+
+
 @dataclass(frozen=True)
-class MasterFigures:
+class MasterCounts:
+    """Of the cases received in the chosen days (plan v2.6, D29 to D31)."""
+
+    total: int = 0
+    verified: int = 0
+    # Not finished yet, also manual review and tech errors.
+    pending: int = 0
+    # Received today, whatever the days chosen.
     today: int = 0
-    review: int = 0
-    last_case_at: datetime | None = None
 
 
-def figures_by_master(db: Session) -> dict[int, MasterFigures]:
+def counts_by_master(
+    db: Session, start: date | None = None, end: date | None = None
+) -> dict[int, MasterCounts]:
+    """Only status and time are read; no customer data. Days are Dubai days, both included."""
+    received = []
+    if start is not None:
+        received.append(Case.inserted_at >= clock.midnight(start))
+    if end is not None:
+        received.append(Case.inserted_at < clock.midnight(end + timedelta(days=1)))
+    chosen = and_(true(), *received)
     rows = db.execute(
         select(
             Case.cpv_master_id,
+            func.count().filter(chosen),
+            func.count().filter(chosen, Case.status.in_(VERIFIED)),
+            func.count().filter(chosen, Case.status.not_in(list(FINISHED))),
             func.count().filter(Case.inserted_at >= clock.start_of_today()),
-            func.count().filter(Case.status == CaseStatus.MANUAL_REVIEW),
-            func.max(Case.inserted_at),
         ).group_by(Case.cpv_master_id)
     )
-    return {master_id: MasterFigures(*figures) for master_id, *figures in rows}
+    return {master_id: MasterCounts(*counts) for master_id, *counts in rows}

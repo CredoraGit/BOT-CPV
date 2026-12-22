@@ -1,9 +1,9 @@
 """CPV Master setup. Every endpoint here is for Admins only."""
 
-from datetime import datetime
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.api.app.deps import AdminUser, ClientIp, Db, admin_user
@@ -11,7 +11,7 @@ from app.api.app.fields import BotId, Description, FieldName, Name
 from app.api.app.processes import Saved
 from app.models import FieldType
 from app.services import config
-from app.services.cases import MasterFigures, figures_by_master
+from app.services.cases import MasterCounts, counts_by_master
 from app.workflow import recovery
 from app.workflow.engine import missing_email_settings, missing_settings
 
@@ -60,9 +60,6 @@ class MasterOut(BotSettings):
     name: str
     description: str
     fields: list[FieldOut]
-    cases_today: int
-    cases_to_review: int
-    last_case_at: datetime | None
     # Empty when calls can be placed.
     no_calls_because: str | None
     no_emails_because: str | None
@@ -82,8 +79,6 @@ class MastersPage(BaseModel):
 
 @router.get("")
 def list_masters(db: Db) -> MastersPage:
-    figures = figures_by_master(db)
-    none = MasterFigures()
     masters = [
         MasterOut(
             id=master.id,
@@ -95,9 +90,6 @@ def list_masters(db: Db) -> MastersPage:
                 FieldOut(name=f.name, type=FieldType(f.field_type), masked=f.is_masked)
                 for f in master.fields
             ],
-            cases_today=figures.get(master.id, none).today,
-            cases_to_review=figures.get(master.id, none).review,
-            last_case_at=figures.get(master.id, none).last_case_at,
             no_calls_because=missing_settings(master.process, master),
             no_emails_because=missing_email_settings(master.process, master),
             **{name: getattr(master, name) for name in BotSettings.model_fields},
@@ -109,6 +101,39 @@ def list_masters(db: Db) -> MastersPage:
         for process in config.list_processes(db)
     ]
     return MastersPage(masters=masters, processes=processes, tech_errors=recovery.count(db))
+
+
+class CountsOut(BaseModel):
+    master_id: int
+    total: int
+    verified: int
+    pending: int
+    today: int
+
+
+class Counts(BaseModel):
+    """How far the cases received in the chosen days are (plan v2.6)."""
+
+    masters: list[CountsOut]
+    # Received over all CPV Masters in the chosen days.
+    total: int
+
+
+@router.get("/counts")
+def counts(
+    db: Db,
+    date_from: Annotated[date | None, Query()] = None,
+    date_to: Annotated[date | None, Query()] = None,
+) -> Counts:
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(422, "The first date must not be after the last date.")
+    found = counts_by_master(db, date_from, date_to)
+    none = MasterCounts()
+    masters = [
+        CountsOut(master_id=master.id, **vars(found.get(master.id, none)))
+        for master in config.list_masters(db)
+    ]
+    return Counts(masters=masters, total=sum(m.total for m in masters))
 
 
 @router.post("", status_code=201)

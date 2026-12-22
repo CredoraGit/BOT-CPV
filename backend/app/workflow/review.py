@@ -72,6 +72,8 @@ def reinitiate(
             raise Refused(f'"{mobile.name}" is not a valid UAE mobile. Ask an Admin to correct it.')
         raise Refused(f'"{mobile.name}" must be a UAE mobile number, such as 050 123 4567.')
     wrong = [name for name in invalid if name in changed]
+    if wrong and fields[wrong[0]].field_type == FieldType.BOOKING_DATE:
+        raise Refused(f'"{wrong[0]}" must be a date written as YYYY-MM-DD, such as 2026-12-21.')
     if wrong:
         raise Refused(f'"{wrong[0]}" is not a valid email address.')
     case.mobile_fingerprint = fingerprint("mobile", case.mobile)

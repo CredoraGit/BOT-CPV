@@ -14,7 +14,7 @@ from app.core.errors import Refused
 from app.core.settings import get_settings
 from app.integrations.email_cpv import send_request
 from app.models import Api, ApiCall, CpvMaster, CpvMasterField, EmailApi, FieldType, Process, User
-from app.services import email_request
+from app.services import booking, email_request
 from app.services.audit import AuditAction, Change, record
 from app.services.auth import actor_of
 from app.workflow.engine import wake
@@ -29,6 +29,7 @@ TYPE_LABELS = {
     FieldType.EMAIL: "Email",
     FieldType.CUSTOMER_NAME: "Customer name",
     FieldType.REFERENCE: "Reference",
+    FieldType.BOOKING_DATE: "Booking date",
 }
 
 
@@ -332,7 +333,7 @@ def _check_fields(fields: Sequence[FieldData]) -> None:
     for type_ in (FieldType.MOBILE, FieldType.CUSTOMER_NAME):
         if counts[type_] != 1:
             raise ConfigError(f"Exactly one field must have the type {TYPE_LABELS[type_]}.")
-    for type_ in (FieldType.EMAIL, FieldType.REFERENCE):
+    for type_ in (FieldType.EMAIL, FieldType.REFERENCE, FieldType.BOOKING_DATE):
         if counts[type_] > 1:
             raise ConfigError(f"Only one field can have the type {TYPE_LABELS[type_]}.")
 
@@ -406,6 +407,8 @@ def save_master(
     _flush(db, "This process already has a CPV Master with this name.")
 
     changes = _differences(before, _master_summary(master))
+    if any(change.field.startswith("Field: ") for change in changes):
+        booking.refill(db, master)
     if changes:
         record(
             db,

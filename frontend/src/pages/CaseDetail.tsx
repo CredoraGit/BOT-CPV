@@ -59,9 +59,11 @@ export interface CaseData {
 interface DetailProps {
   caseId: number;
   onChanged: () => void;
+  /** Closes the panel the case slides in on. */
+  onClose?: () => void;
 }
 
-export function CaseDetail({ caseId, onChanged }: DetailProps) {
+export function CaseDetail({ caseId, onChanged, onClose }: DetailProps) {
   const { data, error, reload } = useLoad<CaseData>(`/cases/${caseId}`, { every: REFRESH });
   const [historyOpen, setHistoryOpen] = useState(false);
   const [done, setDone] = useState('');
@@ -84,7 +86,14 @@ export function CaseDetail({ caseId, onChanged }: DetailProps) {
           </h2>
           <Badge tone={data.status.tone}>{data.status.label}</Badge>
         </div>
-        <History lines={data.history} open={historyOpen} onToggle={setHistoryOpen} />
+        <div className="flex shrink-0 items-center gap-2">
+          <History lines={data.history} open={historyOpen} onToggle={setHistoryOpen} />
+          {onClose && (
+            <button type="button" className="panel-close" aria-label="Close case" onClick={onClose}>
+              ×
+            </button>
+          )}
+        </div>
       </header>
 
       {done && (

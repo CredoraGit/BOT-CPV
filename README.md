@@ -89,7 +89,7 @@ x-api-key: {{secret:EMAIL_FLOW_KEY}}
 
 1. Create a key: `docker compose exec api python -m app.manage create-api-key` and choose 1, sending cases. It is shown once.
 2. In the flow, add an HTTP action: method `POST`, address `https://<our server>/api/v1/cases`, header `X-API-Key` with the key. Turn on *Secure Inputs* in the action's settings, so the key does not show in the run history.
-3. Body: copy the JSON from the CPV Master screen and replace each `…` with the form answer. Process, CPV Master and field names must be exactly the same as on screen.
+3. Body: copy the JSON from the CPV Master screen and replace each `…` with the form answer. Process, CPV Master and field names must be exactly the same as on screen. A field of the type **Booking date** must be written `YYYY-MM-DD`, such as `2026-12-21`; any other value is kept but shows "not valid" and gives no aging.
 
 | Answer | Meaning |
 |---|---|
@@ -147,11 +147,16 @@ The CPV Master list shows "No calls:" with the reason while something is missing
 
 Users see the CPV Masters of their own processes. Admins open the same pages with **Cases** in the CPV Master list.
 
+The Admin's CPV Master list counts, per CPV Master, the cases **received** in the chosen dates: **Total cases**, **Verified** (CPV success or Email CPV success, with its share) and **Pending** (not finished yet, also manual review and tech errors). **Today** is always the cases received today.
+
 - A case can only be changed in manual review. **Re-initiate call** saves the corrections and the comment, and starts a new round of calls.
 - Each case can be re-initiated `MAX_REINITIATIONS` times (3).
 - Masked fields can only be changed by an Admin.
 - The search finds case numbers, the beginning of words, and complete values. Hidden values are only found when typed completely; short hidden values (8 characters or fewer) are not found at all.
 - Opening a case is written to the audit log. Automatic refreshes are not.
+- The case list of a CPV Master shows every field, the CPV status, **Aging**, **Received** and **Last activity**, latest activity first. The table scrolls sideways; a case opens in a panel on the right.
+- **Aging** is counted in days from the field of the type **Booking date** (one per CPV Master), and stops on the day a case reached CPV success or Email CPV. 0–3 days grey, 4–7 amber, 8 or more red. Setting or changing that field also fills it in for the CPV Master's existing cases.
+- **Date filter:** choose Received, Last activity or Booking date, then a period or your own From and To. Days are Dubai days.
 
 ### Dashboard
 

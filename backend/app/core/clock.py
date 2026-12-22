@@ -1,6 +1,6 @@
 """The only place the code asks for the time, so tests can move the clock."""
 
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 
 # Gulf Standard Time has no summer time.
 GST = timezone(timedelta(hours=4))
@@ -8,6 +8,11 @@ GST = timezone(timedelta(hours=4))
 
 def now() -> datetime:
     return datetime.now(UTC)
+
+
+def midnight(day: date) -> datetime:
+    """The start of this day in Dubai."""
+    return datetime.combine(day, time(), GST)
 
 
 def start_of_today() -> datetime:

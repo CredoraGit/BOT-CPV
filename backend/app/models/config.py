@@ -30,6 +30,8 @@ class FieldType(StrEnum):
     EMAIL = "EMAIL"
     CUSTOMER_NAME = "CUSTOMER_NAME"
     REFERENCE = "REFERENCE"
+    # Aging is counted from it (plan v2.5, D24). Arrives as YYYY-MM-DD.
+    BOOKING_DATE = "BOOKING_DATE"
 
 
 class Process(Base):
@@ -120,7 +122,8 @@ class CpvMasterField(Base):
     __table_args__ = (
         UniqueConstraint("cpv_master_id", "name"),
         CheckConstraint(
-            "field_type IN ('TEXT', 'MOBILE', 'EMAIL', 'CUSTOMER_NAME', 'REFERENCE')",
+            "field_type IN ('TEXT', 'MOBILE', 'EMAIL', 'CUSTOMER_NAME', 'REFERENCE', "
+            "'BOOKING_DATE')",
             name="field_type",
         ),
     )

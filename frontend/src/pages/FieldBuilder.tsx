@@ -11,6 +11,7 @@ const TYPES: Record<FieldType, string> = {
   EMAIL: 'Email',
   CUSTOMER_NAME: 'Customer name',
   REFERENCE: 'Reference',
+  BOOKING_DATE: 'Booking date',
 };
 
 const GUESSES: [FieldType, RegExp][] = [
@@ -18,6 +19,7 @@ const GUESSES: [FieldType, RegExp][] = [
   ['EMAIL', /\be-?mail\b/i],
   ['CUSTOMER_NAME', /\b(customer|full|client|applicant) name\b/i],
   ['REFERENCE', /\b(ref|reference)\b/i],
+  ['BOOKING_DATE', /\bbooking date\b/i],
 ];
 
 /** Suggests a type from the name. Each special type is suggested once; the Admin can change it. */

@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { shortTime } from '../pages/CaseTable';
+import { agingText, agingTone, shortTime } from '../pages/CaseTable';
+import { dubaiToday, periodDates } from '../components/DayRange';
 import { linePath } from '../components/chart';
 import { open } from './open';
 import { ADMIN, Refusal, USER, fakeServer } from './server';
@@ -231,5 +232,105 @@ describe('Customer callbacks', () => {
       const search = calls.filter((call) => call.key === 'POST /cases/search').at(-1)!;
       expect((search.body as { filter: string }).filter).toBe('callback');
     });
+  });
+});
+
+const COLUMNS = [
+  { name: 'Customer Name', type: 'CUSTOMER_NAME', masked: false },
+  { name: 'Mobile Number', type: 'MOBILE', masked: true },
+  { name: 'Booking Date', type: 'BOOKING_DATE', masked: false },
+];
+const WIDE = {
+  total: 2,
+  page_size: 50,
+  columns: COLUMNS,
+  cases: [
+    {
+      ...ROW,
+      received_at: ROW.updated_at,
+      last_activity_at: ROW.updated_at,
+      values: ['Omar Example', '•••••• 4821', '2026-12-15'],
+      booking: 'valid',
+      aging: { days: 9, closed: false },
+    },
+    {
+      ...ROW,
+      id: 10445,
+      number: 'CPV-10445',
+      received_at: ROW.updated_at,
+      last_activity_at: ROW.updated_at,
+      values: ['Yousef M.', '•••••• 5518', '17/12/2026'],
+      booking: 'invalid',
+      aging: null,
+    },
+  ],
+};
+
+describe('Cases of one CPV Master (v2.5)', () => {
+  it('shows every field, the dates and the aging', async () => {
+    server({ 'POST /cases/search': WIDE });
+    open(PATH);
+    const table = await screen.findByRole('table');
+    const heads = within(table).getAllByRole('columnheader').map((cell) => cell.textContent);
+    expect(heads).toEqual(['Case', 'CPV status', 'Customer Name', 'Mobile Number', 'Booking Date', 'Aging', 'Received', 'Last activity']);
+    expect(within(table).getByLabelText('masked')).toBeTruthy();
+    expect(screen.getByText('15 Dec 2026')).toBeTruthy();
+    expect(screen.getByText('9 days').className).toContain('aging-late');
+    expect(screen.getByText('17/12/2026 · not valid')).toBeTruthy();
+    expect(await screen.findByText('2 cases')).toBeTruthy();
+  });
+
+  it('filters by the chosen date', async () => {
+    const calls = server({ 'POST /cases/search': WIDE });
+    open(PATH);
+    await screen.findByRole('table');
+    await userEvent.click(screen.getByRole('radio', { name: 'Booking date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+    const today = dubaiToday();
+    await waitFor(() =>
+      expect(calls.at(-1)!.body).toMatchObject({ master_id: 1, date_by: 'booking', date_from: today, date_to: today }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'All dates' }));
+    await waitFor(() => expect(calls.at(-1)!.body).toMatchObject({ date_by: 'booking', date_from: null, date_to: null }));
+  });
+
+  it('does not ask with the dates the wrong way round', async () => {
+    const calls = server({ 'POST /cases/search': WIDE });
+    open(PATH);
+    await screen.findByRole('table');
+    const asked = calls.length;
+    const from = screen.getByLabelText('From date');
+    await userEvent.type(from, '2026-12-20');
+    await userEvent.type(screen.getByLabelText('To date'), '2026-12-10');
+    expect(await screen.findByText('The From date is after the To date.')).toBeTruthy();
+    expect(calls.slice(asked).some((call) => call.body?.date_from === '2026-12-20' && call.body?.date_to === '2026-12-10')).toBe(false);
+  });
+
+  it('opens the case in a panel that closes again', async () => {
+    server({ 'POST /cases/search': WIDE });
+    open(PATH);
+    await userEvent.click(await screen.findByRole('link', { name: 'CPV-10422' }));
+    const panel = await screen.findByRole('complementary', { name: 'Case detail' });
+    await userEvent.click(await within(panel).findByRole('button', { name: 'Close case' }));
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Case detail' })).toBeNull());
+    await userEvent.click(screen.getByRole('link', { name: 'CPV-10422' }));
+    await screen.findByRole('complementary', { name: 'Case detail' });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Case detail' })).toBeNull());
+  });
+
+  it('words and colours the aging', () => {
+    expect(agingText({ days: 0, closed: false })).toBe('Today');
+    expect(agingText({ days: 1, closed: false })).toBe('1 day');
+    expect(agingText({ days: 11, closed: true })).toBe('11 days · closed');
+    expect([3, 4, 7, 8].map((days) => agingTone({ days, closed: false }))).toEqual(['aging-new', 'aging-due', 'aging-due', 'aging-late']);
+    expect(agingTone({ days: 30, closed: true })).toBe('aging-closed');
+  });
+
+  it('counts periods in Dubai days', () => {
+    expect(dubaiToday(new Date('2026-12-21T21:00:00Z'))).toBe('2026-12-22');
+    expect(periodDates('7d', '2026-12-03')).toEqual({ from: '2026-11-27', to: '2026-12-03' });
+    expect(periodDates('month', '2026-12-22')).toEqual({ from: '2026-12-01', to: '2026-12-22' });
+    expect(periodDates('all', '2026-12-22')).toEqual({ from: '', to: '' });
   });
 });

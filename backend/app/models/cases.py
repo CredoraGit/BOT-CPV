@@ -1,9 +1,10 @@
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
@@ -73,6 +74,9 @@ class Case(Base):
         Index("ix_cases_cpv_master_id_inserted_at", "cpv_master_id", "inserted_at"),
         Index("ix_cases_cpv_master_id_updated_at", "cpv_master_id", "updated_at"),
         Index("ix_cases_updated_at", "updated_at"),
+        # The date filter of the case list (plan v2.5).
+        Index("ix_cases_cpv_master_id_last_activity_at", "cpv_master_id", "last_activity_at"),
+        Index("ix_cases_cpv_master_id_booking_date", "cpv_master_id", "booking_date"),
         # Counts of open cases, for the dashboard and alerts.
         Index("ix_cases_status", "status", "cpv_master_id", "process_id"),
         Index("ix_cases_inserted_at", "inserted_at"),
@@ -96,6 +100,14 @@ class Case(Base):
     inserted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # The last change of status.
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # The time of the latest history line (plan v2.5).
+    last_activity_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    # When the case reached CPV success or an Email CPV result; aging stops there (D27).
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A copy of the Booking date field, not encrypted, so it can be filtered and aged (D28).
+    booking_date: Mapped[date | None] = mapped_column(Date)
     # Fingerprints that make the encrypted values searchable (see services/case_search.py).
     search_tokens: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), server_default="{}")
 
