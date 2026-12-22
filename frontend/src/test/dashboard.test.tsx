@@ -76,8 +76,11 @@ describe('Dashboard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Needs review' }));
     expect(await links(name)).toEqual(['/cpv-masters/5/cases?status=review', '/cpv-masters/8/cases?status=review']);
     expect((await section(name)).textContent).toContain('3 to review');
-    await userEvent.selectOptions(screen.getByLabelText('View'), 'Chart view');
+    // Chart view is shown first.
+    expect(screen.getByLabelText<HTMLSelectElement>('View').value).toBe('chart');
     expect((await section(name)).textContent).toContain('PER HOUR · 09:00 → 11:00');
+    await userEvent.selectOptions(screen.getByLabelText('View'), 'List view');
+    expect((await section(name)).textContent).not.toContain('PER HOUR');
     expect(await links('Needs attention')).toEqual([
       '/cpv-masters/5/cases?status=review',
       '/cpv-masters/8/cases?status=tech',

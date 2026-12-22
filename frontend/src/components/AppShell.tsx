@@ -20,7 +20,7 @@ export function AppShell() {
   const auth = useAuth();
   const user = sidebarUser(auth.user);
   return (
-    <div className="min-h-screen min-[761px]:flex">
+    <div className="app-shell min-[761px]:flex">
       <Sidebar user={user} onSignOut={auth.signOut} />
       <PhoneBar user={user} onSignOut={auth.signOut} />
       <main className="min-w-0 flex-1 p-4 min-[761px]:px-7 min-[761px]:pt-6 min-[761px]:pb-7">

@@ -305,9 +305,10 @@ a.attention-row:hover {
 .case-row .row-metric > span:last-child > span {
   display: block;
 }
+/* The charts share the row, so a few processes fill it instead of leaving it empty. */
 .case-charts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 12px;
   padding-top: 6px;
 }

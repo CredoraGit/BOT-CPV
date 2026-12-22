@@ -27,7 +27,7 @@ const TABS: Tab[] = [
 /** Cases by process, or by CPV Master when one process is chosen. */
 export function CasesSection({ data, title }: { data: DashboardData; title: string }) {
   const [tab, setTab] = useState(TABS[0]!);
-  const [view, setView] = useState('list');
+  const [view, setView] = useState('chart');
   const isAll = tab === TABS[0];
   const rows = data.rows.map((row) => ({
     row,
