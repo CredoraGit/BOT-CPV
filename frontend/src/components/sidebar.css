@@ -5,7 +5,7 @@
   z-index: 20;
   flex: none;
   width: 72px;
-  height: var(--screen-h);
+  height: 100vh;
   transition: width 0.25s ease-out;
 }
 .sidebar-space.is-pinned {

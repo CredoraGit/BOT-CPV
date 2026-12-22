@@ -87,7 +87,7 @@
 }
 /* Pages with a bar of buttons that stays at the bottom of the screen. */
 .edit-page {
-  min-height: calc(var(--screen-h) - 52px);
+  min-height: calc(100vh - 52px);
 }
 /* Keeps the box you are typing in above that bar. */
 html:has(.edit-page) {

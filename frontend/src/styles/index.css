@@ -1,40 +1,6 @@
 @import 'tailwindcss';
 @import './tokens.css';
 
-/*
- * Large screens: the signed-in pages grow with the screen, like the sign-in page, so they do not
- * sit small in a corner. Below 1600 px the pages are as designed. Inside the zoomed app, vh units are
- * zoomed too, so heights use --screen-h.
- */
-:root {
-  --app-zoom: 1;
-  --screen-h: calc(100vh / var(--app-zoom));
-}
-@media (min-width: 1600px) and (min-height: 700px) {
-  :root {
-    --app-zoom: 1.1;
-  }
-}
-@media (min-width: 1800px) and (min-height: 800px) {
-  :root {
-    --app-zoom: 1.2;
-  }
-}
-@media (min-width: 2200px) and (min-height: 1000px) {
-  :root {
-    --app-zoom: 1.35;
-  }
-}
-@media (min-width: 2900px) and (min-height: 1300px) {
-  :root {
-    --app-zoom: 1.6;
-  }
-}
-.app-shell {
-  zoom: var(--app-zoom);
-  min-height: var(--screen-h);
-}
-
 @layer base {
   body {
     background: var(--color-surface-page);

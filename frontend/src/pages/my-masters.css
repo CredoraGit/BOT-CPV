@@ -2,7 +2,7 @@
 .masters-page {
   --chart-received: rgb(236, 72, 153);
   --chart-verified: rgb(16, 185, 129);
-  min-height: calc(var(--screen-h) - 52px);
+  min-height: calc(100vh - 52px);
   background-image:
     linear-gradient(rgba(110, 35, 106, 0.06) 1px, transparent 1px),
     linear-gradient(90deg, rgba(110, 35, 106, 0.06) 1px, transparent 1px);
