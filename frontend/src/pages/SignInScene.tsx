@@ -185,8 +185,10 @@ export function SignInScene() {
             </g>
 
             <g className="thigh leg-a">
+              <path d="M94 116V136" stroke="#c9a6d6" strokeWidth="12" />
               <path d="M94 116V136" stroke="#fff" strokeWidth="9" />
               <g className="shin leg-a">
+                <path d="M94 136V154" stroke="#c9a6d6" strokeWidth="12" />
                 <path d="M94 136V154" stroke="#fff" strokeWidth="9" />
                 <path d="M92 158h14" stroke="#a47fd4" strokeWidth="9" />
               </g>
@@ -209,8 +211,10 @@ export function SignInScene() {
             </g>
 
             <g className="upper arm-a">
+              <path d="M106 84V101" stroke="#c9a6d6" strokeWidth="11" />
               <path d="M106 84V101" stroke="#fff" strokeWidth="8" />
               <g className="fore arm-a">
+                <path d="M106 101V114" stroke="#c9a6d6" strokeWidth="11" />
                 <path d="M106 101V114" stroke="#fff" strokeWidth="8" />
                 <g className="grab" stroke="#a47fd4" strokeWidth="4">
                   <path d="M106 118l-5 7M106 118v8M106 118l5 7" />

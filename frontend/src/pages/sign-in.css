@@ -86,27 +86,29 @@
 .thigh, .shin, .upper, .fore, .grab, .antenna, .head, .belly {
   transform-box: view-box;
 }
+/* Written out in full: a shortcut without a name is turned into "none" when the site is built. */
 .thigh, .shin, .upper, .fore {
-  animation: 0.48s linear infinite;
+  animation-duration: 0.48s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
 }
-.leg-b, .arm-b { animation-delay: -0.24s; }
+/*
+  Like a person running, each arm swings against the leg on its own side, so the two arms are
+  always opposite each other: the near arm reaches for the card while the far arm swings back.
+*/
+.leg-b { animation-delay: -0.24s; }
+.upper, .fore { animation-timing-function: ease-in-out; }
 .thigh.leg-a { transform-origin: 94px 116px; animation-name: thigh; }
 .thigh.leg-b { transform-origin: 80px 116px; animation-name: thigh; }
 .shin.leg-a { transform-origin: 94px 136px; animation-name: shin; }
 .shin.leg-b { transform-origin: 80px 136px; animation-name: shin; }
 .upper.arm-b { transform-origin: 70px 84px; animation-name: pump; }
 .fore.arm-b { transform-origin: 70px 101px; animation-name: pump-fore; }
-.upper.arm-a {
-  transform-origin: 106px 84px;
-  animation: reach 0.96s ease-in-out infinite;
-}
-.fore.arm-a {
-  transform-origin: 106px 101px;
-  animation: reach-fore 0.96s ease-in-out infinite;
-}
+.upper.arm-a { transform-origin: 106px 84px; animation-name: reach; }
+.fore.arm-a { transform-origin: 106px 101px; animation-name: reach-fore; }
 .grab {
   transform-origin: 106px 118px;
-  animation: grab 0.48s ease-in-out infinite alternate;
+  animation: grab 0.48s ease-in-out infinite;
 }
 .stride { animation: stride 0.24s ease-in-out infinite alternate; }
 .head {
@@ -160,27 +162,27 @@
   90% { transform: rotate(52deg); }
   100% { transform: rotate(16deg); }
 }
+/* Far arm: forward when the near leg is forward, then far back, elbow bent. */
 @keyframes pump {
-  0% { transform: rotate(-58deg); }
-  50% { transform: rotate(52deg); }
-  100% { transform: rotate(-58deg); }
+  0%, 100% { transform: rotate(-75deg); }
+  50% { transform: rotate(70deg); }
 }
 @keyframes pump-fore {
-  0% { transform: rotate(-100deg); }
-  50% { transform: rotate(-40deg); }
-  100% { transform: rotate(-100deg); }
+  0%, 100% { transform: rotate(-95deg); }
+  50% { transform: rotate(-35deg); }
 }
+/* Near arm: back with the elbow bent, then thrown forward and up at the card, hand open. */
 @keyframes reach {
-  0%, 100% { transform: rotate(-112deg); }
-  50% { transform: rotate(-88deg); }
+  0%, 100% { transform: rotate(45deg); }
+  50% { transform: rotate(-118deg); }
 }
 @keyframes reach-fore {
-  0%, 100% { transform: rotate(-12deg); }
-  50% { transform: rotate(-34deg); }
+  0%, 100% { transform: rotate(-85deg); }
+  50% { transform: rotate(-8deg); }
 }
 @keyframes grab {
-  from { transform: scale(1.15) rotate(-12deg); }
-  to { transform: scale(0.75) rotate(14deg); }
+  0%, 100% { transform: scale(0.75) rotate(14deg); }
+  50% { transform: scale(1.2) rotate(-12deg); }
 }
 @keyframes stride {
   from { transform: translateY(2px); }
