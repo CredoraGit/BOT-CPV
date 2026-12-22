@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -9,6 +9,7 @@ import { RANGES, RangePicker } from '../components/RangePicker';
 import { Button, ErrorNote } from '../components/ui';
 import { useLoad } from '../useLoad';
 import { shortTime } from './CaseTable';
+import { useFit } from './useFit';
 import { CasesSection } from './DashboardCases';
 import { OutcomeBar, RateBars, Sparkline, TrendChart } from './DashboardCharts';
 import { count, percent, spanLabel, total } from './dashboardData';
@@ -37,6 +38,8 @@ export function Dashboard() {
   const { data, error } = useLoad<DashboardData>(`/dashboard?${choice.query}`, { every: 60_000 });
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
+  useFit(page);
 
   async function save() {
     setBusy(true);
@@ -51,7 +54,7 @@ export function Dashboard() {
   }
 
   return (
-    <div className="page dashboard gap-4!">
+    <div ref={page} className="page dashboard gap-4!">
       <title>Dashboard — Credora CPV</title>
       <header className="relative z-3 flex flex-wrap items-center justify-between gap-3.5">
         <div className="flex flex-wrap items-center gap-3.5">

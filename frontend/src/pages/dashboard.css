@@ -555,28 +555,104 @@ a.case-chart:hover {
 
 
 /*
- * Desktop windows up to about 1000 px high: a little less space between and inside the boxes, so
- * the whole dashboard fits without scrolling. Sizes of text and charts stay as designed.
+ * Desktop: the dashboard fits the window. The page measures itself (useFit in Dashboard.tsx) and
+ * sets --fit: 0 is the compact layout for short windows, 1 is the design, and above 1 on tall
+ * screens only the charts grow a little more. Spacing and chart heights slide between those
+ * sizes, so any window is filled without scrolling. Text keeps a readable size.
  */
-@media (min-width: 1105px) and (max-height: 1000px) {
-  .dashboard.page {
-    gap: 12px !important;
+@media (min-width: 1105px) {
+  :root {
+    --fit: 1;
+    --up: min(var(--fit), 1);
+    --more: max(var(--fit) - 1, 0);
   }
-  .dashboard-columns,
-  .dashboard-aside {
-    gap: 12px;
+  main:has(> .dashboard[data-fit]) {
+    padding-top: calc(10px + 14px * var(--up));
+    padding-bottom: calc(10px + 18px * var(--up));
   }
-  .dashboard-cell {
-    gap: 12px;
-    padding-block: 16px;
+  .dashboard[data-fit] {
+    gap: calc(10px + 6px * var(--up)) !important;
   }
-  .dashboard-box {
-    padding-block: 14px;
+  .dashboard[data-fit] .dashboard-columns,
+  .dashboard[data-fit] .dashboard-aside {
+    gap: calc(6px + 10px * var(--up));
   }
-  .attention-row {
-    padding-block: 7px;
+  .dashboard[data-fit] .dashboard-cell {
+    gap: calc(6px + 10px * var(--up));
+    padding: calc(10px + 12px * var(--up)) calc(20px + 4px * var(--up));
   }
-  .health-row {
-    padding-block: 4px;
+  .dashboard[data-fit] .dashboard-box {
+    gap: calc(6px + 4px * var(--up));
+    padding: calc(8px + 10px * var(--up)) calc(16px + 4px * var(--up));
+  }
+  .dashboard[data-fit] .panel-number {
+    font-size: calc(20px + 6px * var(--up));
+    line-height: calc(24px + 6px * var(--up));
+  }
+  .dashboard[data-fit] .trio > div {
+    gap: calc(2px + 4px * var(--up));
+  }
+  .dashboard[data-fit] .trio .chart,
+  .dashboard[data-fit] .rate-bars,
+  .dashboard[data-fit] .dnc-meter {
+    height: calc(22px + 12px * var(--up));
+  }
+  .dashboard[data-fit] .case-charts {
+    padding-top: calc(6px * var(--up));
+  }
+  .dashboard[data-fit] .case-chart {
+    gap: calc(4px + 4px * var(--up));
+    padding: calc(8px + 6px * var(--up)) calc(14px + 2px * var(--up));
+  }
+  .dashboard[data-fit] .case-chart .chart {
+    /* --spare: room left in the card when the right column is taller (set by useFit). */
+    height: calc(40px + 44px * var(--up) + 60px * var(--more) + var(--spare, 0px));
+  }
+  .dashboard[data-fit] .attention-row {
+    padding-block: calc(3px + 7px * var(--up));
+  }
+  .dashboard[data-fit] .trend-chart {
+    height: calc(48px + 102px * var(--up) + 40px * var(--more));
+  }
+  .dashboard[data-fit] .trend-chart .chart {
+    height: 100%;
+  }
+  .dashboard[data-fit] .trend-legend {
+    gap: calc(6px * var(--up));
+  }
+  .dashboard[data-fit] .trend-legend button {
+    padding-block: calc(3px * var(--up));
+  }
+  .dashboard[data-fit] .table-button {
+    height: calc(22px + 6px * var(--up));
+  }
+  .dashboard[data-fit] .health-figures > div {
+    padding-block: calc(4px + 6px * var(--up));
+  }
+  .dashboard[data-fit] .health-row {
+    padding-block: calc(2px + 6px * var(--up));
+  }
+
+  /* Compact only (short windows): a few repeated details give way. */
+  .dashboard[data-fit='compact'] .trend-legend > .font-display,
+  .dashboard[data-fit='compact'] .trend-legend > .font-display + span,
+  .dashboard[data-fit='compact'] .trend-legend > .mt-auto,
+  .dashboard[data-fit='compact'] .dashboard-aside > .dashboard-box:last-child > div:first-child > .mono-label {
+    display: none;
+  }
+  .dashboard[data-fit='compact'] .trend-legend {
+    justify-content: center;
+  }
+  .dashboard[data-fit='compact'] .attention-row .text-2xl {
+    font-size: 20px;
+    line-height: 24px;
+  }
+  .dashboard[data-fit='compact'] .health-row,
+  .dashboard[data-fit='compact'] .attention-row .text-\[13px\],
+  .dashboard[data-fit='compact'] .health-row .text-\[13px\] {
+    line-height: 16px;
+  }
+  .dashboard[data-fit='compact'] .health-row .leading-4 {
+    line-height: 14px;
   }
 }
