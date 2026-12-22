@@ -553,68 +553,12 @@ a.case-chart:hover {
   }
 }
 
+
 /*
- * Desktop: the dashboard is exactly one screen high, with nothing to scroll. The charts take the
- * room that is left, so they grow on tall screens and shrink on short ones. A long list scrolls
- * inside its own box. Narrow or very short screens scroll the page as before.
+ * Desktop windows up to about 1000 px high: a little less space between and inside the boxes, so
+ * the whole dashboard fits without scrolling. Sizes of text and charts stay as designed.
  */
-@media (min-width: 1105px) and (min-height: 600px) {
-  .dashboard.page {
-    /* The main area's padding is 24 px above and 28 px below. */
-    height: calc(100vh - 52px);
-  }
-  .dashboard-columns {
-    flex: 1 1 0;
-    flex-wrap: nowrap;
-    min-height: 0;
-  }
-  .dashboard-panel,
-  .dashboard-aside {
-    min-height: 0;
-  }
-  .dashboard-panel > .dashboard-cell:last-child {
-    min-height: 0;
-  }
-  .case-charts,
-  .case-list {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow-y: auto;
-  }
-  .case-charts {
-    grid-auto-rows: minmax(150px, 1fr);
-  }
-  .case-chart {
-    min-height: 0;
-  }
-  .case-chart .chart {
-    flex: 1 1 0;
-    height: auto;
-    min-height: 24px;
-  }
-  .dashboard-aside {
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .dashboard-aside > .dashboard-box:has(.trend) {
-    flex: 1 1 0;
-    min-height: 200px;
-  }
-  .trend {
-    flex: 1 1 0;
-    min-height: 0;
-  }
-  .trend-chart {
-    flex: 1 1 0;
-    height: auto;
-    min-height: 70px;
-  }
-  .trend-chart .chart {
-    height: 100%;
-  }
-}
-/* Short screens, such as a laptop: less space around the numbers, so it all still fits. */
-@media (min-width: 1105px) and (min-height: 600px) and (max-height: 860px) {
+@media (min-width: 1105px) and (max-height: 1000px) {
   .dashboard.page {
     gap: 12px !important;
   }
@@ -623,48 +567,16 @@ a.case-chart:hover {
     gap: 12px;
   }
   .dashboard-cell {
-    gap: 10px;
-    padding: 14px 22px;
+    gap: 12px;
+    padding-block: 16px;
   }
   .dashboard-box {
-    padding: 12px 18px;
-  }
-  .panel-number {
-    font-size: 22px;
-    line-height: 26px;
-  }
-  .dashboard-aside .dashboard-box {
-    gap: 6px;
-    padding: 10px 16px;
-  }
-  .dashboard-aside > .dashboard-box:has(.trend) {
-    min-height: 160px;
+    padding-block: 14px;
   }
   .attention-row {
-    padding: 3px 6px;
-  }
-  .attention-row .text-2xl {
-    font-size: 20px;
-    line-height: 24px;
-  }
-  .trend-legend {
-    gap: 0;
-  }
-  .trend-legend button {
-    padding: 0;
-    font-size: 11px;
-    line-height: 15px;
-  }
-  .trend-legend > .mt-auto {
-    display: none;
-  }
-  .trend-chart {
-    min-height: 50px;
-  }
-  .health-figures > div {
-    padding: 4px 8px;
+    padding-block: 7px;
   }
   .health-row {
-    padding: 2px 0;
+    padding-block: 4px;
   }
 }

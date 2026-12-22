@@ -63,7 +63,7 @@ export function CasesSection({ data, title }: { data: DashboardData; title: stri
         ))}
       </div>
       {rows.length === 0 && <p className="py-6 text-center text-ink-muted">No CPV Masters yet.</p>}
-      <div className={view === 'list' ? 'case-list' : 'case-charts'}>
+      <div className={view === 'list' ? '' : 'case-charts'}>
         {rows.map(({ row, received, number }) => {
           const metric = (
             <span className="row-metric">
