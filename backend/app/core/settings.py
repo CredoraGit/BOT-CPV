@@ -67,8 +67,13 @@ class Settings(DatabaseSettings):
     bot_api_key: SecretStr = SecretStr("")
     bot_agency_name: str = ""
     bot_timeout_seconds: float = Field(15, gt=0, le=60)
-    # No result after this time: tech error.
+    # Results are matched with calls of this many minutes. Without the assumption below, a call
+    # without a result is a tech error after this time.
     bot_result_minutes: int = Field(60, ge=1, le=1440)
+    # Phase 1 (plan, D32): no result after this time means nobody answered. 0 switches it off.
+    bot_no_answer_minutes: int = Field(15, ge=0, le=60)
+    # After this many calls in a row without a result, the results themselves are missing (A29).
+    bot_no_answer_limit: int = Field(30, ge=1, le=1000)
     max_calls_per_process: int = Field(10, ge=1, le=1000)
     # How often one case can be corrected and called again.
     max_reinitiations: int = Field(3, ge=0, le=20)

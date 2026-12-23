@@ -1,8 +1,10 @@
 # Call result API
 
-Version 2.1, 21 December 2026. Replaces version 2: `case_id` instead of `id`.
+Version 2.2, 23 December 2026. Replaces version 2.1. Changed: results are needed for answered calls
+only, a callback without a usable time is sent as `Verification Failed`, `called_at` is requested
+in every result, and a result must arrive within 15 minutes.
 
-After every bot call, the vendor's system sends the result of that call to Credora: the
+After every call the customer answered, the vendor's system sends the result of that call to Credora: the
 disposition, the failure reason, the transcript and, when the customer asks for one, the callback
 time. This is **one API** for every result, including callbacks.
 
@@ -30,7 +32,8 @@ needed.
 | `Content-Type` | `application/json` |
 | `X-API-Key` | The key Credora gives you. A separate key for test and live. |
 
-Send one result per request, as soon as the call has ended.
+Send one result per request, as soon as the call has ended, and no later than 15 minutes after the
+call request.
 
 ## Examples
 
@@ -73,7 +76,7 @@ Customer asked to be called later:
 }
 ```
 
-Call not successful (no answer, busy, cut off, or verification not possible):
+Call not successful (cut off, or verification not possible):
 
 ```json
 {
@@ -95,7 +98,7 @@ Call not successful (no answer, busy, cut off, or verification not possible):
 | `callback_note` | No | Anything the customer said about the callback |
 | `duration_seconds` | No | Length of the call in whole seconds |
 | `transcript` | No, but please send it whenever the customer spoke | Text of the conversation |
-| `called_at` | No | When the call started (ISO 8601). Optional for now, needed later. |
+| `called_at` | Please send it in every result | When the call started (ISO 8601). When you send the same result again, keep the same `called_at`: with it we can tell a repeated result from the result of a newer call. |
 
 Field names are lower case, exactly as written. Disposition words are not case sensitive.
 
@@ -104,12 +107,14 @@ Field names are lower case, exactly as written. Disposition words are not case s
 | `disposition` | When | What Credora does |
 |---|---|---|
 | `Verification Success` | The customer was verified | Case closed as verified |
-| `Verification Failed` | The customer answered, but verification failed | Case goes to Credora's QA team for review |
-| `Call Back` | The customer asked to be called at another time | Credora calls again at `callback_at`, through a new BulkSend request |
-| `Call Not Success` | Every other ending: no answer, busy, switched off, call dropped, verification not possible | Credora retries later, as the process allows, then sends an email instead |
+| `Verification Failed` | The customer answered, but verification failed. Also when the customer asked for a callback without a usable time; then write that in `failure_reason` | Case goes to Credora's QA team for review |
+| `Call Back` | The customer asked to be called at a clear date and time in the future | Credora calls again at `callback_at`, through a new BulkSend request |
+| `Call Not Success` | The call was answered, but dropped or verification was not possible | Credora retries later, as the process allows, then sends an email instead |
 
-Please send a result for **every** call request, including calls that were never answered. If we
-get no result, we cannot retry the customer.
+Please send a result for **every call the customer answered**. You do not need to report calls you
+never see: no answer, busy or switched off. When no result reaches us within 15 minutes, we treat
+the call as not answered and **call the customer again**, so a missing or late result means that a
+customer who already spoke to the bot is called twice.
 
 ## Our answers
 
@@ -123,7 +128,9 @@ get no result, we cannot retry the customer.
 | 422 | A field is missing or not valid; `detail` names the field | After correcting it |
 | 429, 500, 502, 503, or no answer | Temporary problem on our side | Yes, after 1 minute, up to 60 minutes |
 
-A result must reach us **within 60 minutes** of the call. Later results are kept but not used.
+A result must reach us **within 15 minutes** of the call request. A later result may come after we
+have already called the customer again; it is then kept but not used. Please keep repeating a result
+after a temporary problem, also after the 15 minutes.
 
 The transcript may be up to 200,000 characters; longer text is cut.
 
@@ -140,7 +147,8 @@ Keys are shared in a secure way agreed with Credora's IT, never by email or chat
 
 1. Can you send these fields and these four disposition words, and keep `case_id` from BulkSend?
    If not, please send a real example of what you can send.
-2. Do you send a result for every call, including no answer and busy?
+2. Do you send a result for every answered call within 15 minutes of the call request, with
+   `called_at`?
 3. Can you switch off your own redialling and rescheduling?
 4. After a call, can the customer's callback time change, or can a callback be cancelled? If
    yes, we will add a second API for that.

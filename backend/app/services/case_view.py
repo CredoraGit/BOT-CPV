@@ -338,7 +338,8 @@ class Callback:
     outside_hours: bool
 
 
-# Without the dialer's outcome (plan, D18) a call is only "not successful".
+# Without the dialer's outcome (plan, D18) a call is only "Call Not Success".
+NOT_SUCCESS = ("Call Not Success", "warning", "Customer not reached or not verified")
 OUTCOME_TAGS = {"CONNECTED": "Answered", "NO_ANSWER": "No answer", "BUSY": "Busy"}
 STATE_TAGS = {
     AttemptState.REQUESTING: ("Calling", "info"),
@@ -403,6 +404,8 @@ class CaseView:
     def _call_line(self, attempt: BotCallAttempt) -> CallLine:
         asked = " (customer's request)" if attempt.customer_requested else ""
         match attempt.disposition:
+            case _ if attempt.result_at is None and attempt.state == AttemptState.ASSUMED:
+                tag, tone, result = NOT_SUCCESS
             case _ if attempt.result_at is None or attempt.disposition is None:
                 unclear = ("Not understood", "danger")
                 tag, tone = STATE_TAGS.get(AttemptState(attempt.state), unclear)
@@ -416,8 +419,8 @@ class CaseView:
                 tag, tone = "Call back", "callback"
                 result = f"Customer asked to be called on {short_time(attempt.callback_at)}"
             case _:
-                tag = OUTCOME_TAGS.get(attempt.call_outcome or "", "Not successful")
-                tone, result = "warning", "Call Not Success"
+                tag, tone, result = NOT_SUCCESS
+                tag = OUTCOME_TAGS.get(attempt.call_outcome or "", tag)
         return CallLine(attempt.attempt_no, attempt.requested_at, result + asked, tag, tone)
 
     def calls(self, process: Process) -> Calls:

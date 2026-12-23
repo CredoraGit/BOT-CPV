@@ -283,7 +283,7 @@ class Component extends DCLogic {
       events.push({ title: 'Call re-initiated — queued for bot', time: 'now', by: 'QA Manager', dot: '#1f5fae' });
     }
     const failed = r.st === 'failed';
-    const T = { ns: ['Not successful', '#fdf1dc', '#8a4b05'], fail: ['Verification failed', '#fde8e6', '#b42318'], cb: ['Call back', '#efe7fb', '#4b2385'], next: ['Planned', '#e5effb', '#1f5fae'] };
+    const T = { ns: ['Call Not Success', '#fdf1dc', '#8a4b05'], fail: ['Verification failed', '#fde8e6', '#b42318'], cb: ['Call back', '#efe7fb', '#4b2385'], next: ['Planned', '#e5effb', '#1f5fae'] };
     const callRows = isCallback
       ? [[1, '09:22', 'Call Not Success', 'ns'], [2, '10:42', 'Customer asked to be called on 22 Dec at 16:00', 'cb'], [3, '22 Dec 16:00', 'Callback at the customer\'s request', 'next']]
       : [[1, '09:15', 'Call Not Success', 'ns'], [2, '10:15', 'Date of birth did not match', 'fail']];

@@ -104,7 +104,7 @@ Other commands: `list-api-keys` and `disable-api-key`. To replace a key, create 
 ## Connect the calling system's results
 
 1. Create a key with the `create-api-key` command and choose 2, sending call results.
-2. Send the vendor the key and [docs/BOT_RESULT_API.md](docs/BOT_RESULT_API.md) (version 2.1, plan v2.4). Every BulkSend request carries our case number as `case_id`, and the vendor returns it with the result.. If the vendor's format still changes, only `backend/app/integrations/bot_result.py` should need it.
+2. Send the vendor the key and [docs/BOT_RESULT_API.md](docs/BOT_RESULT_API.md) (version 2.2, plan v2.7). Every BulkSend request carries our case number as `case_id`, and the vendor returns it with the result. If the vendor's format still changes, only `backend/app/integrations/bot_result.py` should need it.
 
 | Result (vendor's words) | What happens |
 |---|---|
@@ -113,9 +113,15 @@ Other commands: `list-api-keys` and `disable-api-key`. To replace a key, create 
 | Call Not Success | Called again after the retry gap, inside calling hours. After the last retry: Email CPV |
 | Call Back (with a time) | "Callback scheduled": called again at that time, also outside calling hours. Counts as a retry; on the last allowed call one extra call is made |
 | Unknown word or a contradiction | Tech error |
-| Nothing within 60 minutes | Tech error. A later result is kept in the history only |
+| Nothing within 15 minutes | Taken as not answered, because the vendor only sees answered calls: the same as Call Not Success. A later result is still used while no new call or email has started |
 
-The call outcome (answered, no answer, busy) and the time of the call are optional until phase 2. Without them the screens show "Not successful" and the connect rate shows "—".
+The call outcome (answered, no answer, busy) and the time of the call are optional until phase 2. Without them the screens show "Call Not Success" and the connect rate shows "—".
+
+### Calls without a result
+
+- `BOT_NO_ANSWER_MINUTES` (15): how long to wait before a call counts as not answered. **0** switches this off, for phase 2: then no result is a tech error after `BOT_RESULT_MINUTES` (60).
+- `BOT_NO_ANSWER_LIMIT` (30): after this many calls in a row without a result in one process, the results themselves are probably missing. Further ones become tech errors and IT gets the usual alert, until a result arrives. When it is solved, restart the cases on the Tech errors page.
+- Only calls the calling system accepted are taken as not answered. An unclear or refused request stays a tech error and is never repeated by itself.
 
 ### Callbacks
 
@@ -141,7 +147,7 @@ The CPV Master list shows "No calls:" with the reason while something is missing
 | `DNC_...` | No clear DNC answer after 4 tries | No |
 | `BOT_REFUSED`, `BOT_NOT_REACHED` | The calling system did not take the call | No |
 | `BOT_UNCERTAIN` | No clear answer from the calling system | Possibly |
-| `BOT_NO_RESULT` | Accepted, but no result within 60 minutes | Probably |
+| `BOT_NO_RESULT` | Accepted, but no result, after 30 such calls in a row (or with the assumption switched off) | Possibly |
 
 ### Working on cases
 
@@ -171,7 +177,7 @@ The Admin's CPV Master list counts, per CPV Master, the cases **received** in th
 ### CPV report
 
 - One line per case, for the cases **received** in the chosen period. The call, the attempts and the email are those of the latest round; the details beside the report show every round.
-- **Call status** is the last call. **Disposition** is the result: "Call not successful" also covers a call that will be repeated. Until phase 2 the call status is "Not successful" or "Call back" instead of no answer or busy.
+- **Call status** is the last call. **Disposition** is the result: "Call Not Success" also covers a call that will be repeated, and a call without a result. Until phase 2 the call status is "Call Not Success" or "Call back" instead of no answer or busy.
 - **DNC status:** "No data" means the operator does not know the number, so the customer is called. "Check off" means the DNC check is off for the process.
 - **Email:** "Sent" or "Failed" is about sending. Whether the customer confirmed is phase 2.
 - **Excel and CSV** contain every filtered case with every field, also fields that were removed later. Values hidden on screen are hidden in the file. One file holds at most 50,000 cases.

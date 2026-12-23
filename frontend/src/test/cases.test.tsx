@@ -49,7 +49,7 @@ const CASE = {
   ],
   calls: {
     lines: [
-      { number: 1, at: ROW.updated_at, result: 'Call Not Success', tag: 'Not successful', tone: 'warning' },
+      { number: 1, at: ROW.updated_at, result: 'Customer not reached or not verified', tag: 'Call Not Success', tone: 'warning' },
       { number: 2, at: ROW.updated_at, result: 'Date of birth did not match.', tag: 'Verification failed', tone: 'danger' },
     ],
     retries: 'Retries used: 1 of 2',

@@ -52,8 +52,10 @@ class AttemptState(StrEnum):
     UNCERTAIN = "UNCERTAIN"
     # Certainly no call. Does not count towards the limit.
     NOT_PLACED = "NOT_PLACED"
-    # Accepted, but the result did not come in time.
+    # Accepted, but the result did not come in time: a tech error.
     NO_RESULT = "NO_RESULT"
+    # The same, but taken as a call that nobody answered (plan, D32).
+    ASSUMED = "ASSUMED"
     # The result arrived in time and was used.
     DONE = "DONE"
 

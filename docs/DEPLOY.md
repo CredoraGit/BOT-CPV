@@ -86,7 +86,7 @@ Do these in this order. **The key in step 2 must be in place before any case is 
    ```
    **422** "Missing or not valid: …" means the key is accepted (the empty test result changes nothing). **401** means the key is missing or wrong: copy it again, without spaces or quotes, and redeploy.
 
-   Calls placed before this works never get a result. They become tech errors after 60 minutes, and an Admin restarts them on the Tech errors page.
+   Calls placed before this works never get a result. Without a result a call counts as not answered: it is repeated, and then Email CPV is sent. After 30 in a row the next cases become tech errors, and an Admin restarts them on the Tech errors page.
 3. Container `api`: `python -m app.manage create-api-key`, name `Power Automate test`, choose **1** (sending cases). Keep this key for the flow, in section 7, and never paste it into a chat or email. A key that was shown somewhere: create a new one, then `disable-api-key` for the old one.
 4. On the screens, as on your own computer:
    - **Process**: calling days and hours, and any number as **Bot process ID**.
@@ -125,6 +125,7 @@ Fill in the form with a made-up mobile number. The last two digits choose what h
 | `0500000010` | Not on DNC, called, verified |
 | `0500000011` | Called, verification failed: manual review |
 | `0500000012` | Call Not Success: called again after the retry gap, then Email CPV |
+| `0500000015` | No result arrives: after 15 minutes shown as Call Not Success, called again after the retry gap, then Email CPV |
 | `0500000023` | Customer asks for a callback in 5 minutes: called again then, verified |
 | `0500000025` | Customer asks for a callback at 20:00: called at 20:00, outside calling hours, verified |
 | `0500000001` | On DNC: no call, Email CPV sent |
@@ -140,7 +141,7 @@ Within about a minute the case is on the case list with its result, and the HTTP
 1. New code is pushed to `main` on GitHub.
 2. In Coolify, click **Deploy**. The database structure is updated by itself.
 
-A deploy restarts the platform for a minute or two. A call result that arrives in that minute is lost unless the vendor sends it again; that case becomes a tech error after 60 minutes, and an Admin lets it continue. Deploy at a quiet time.
+A deploy restarts the platform for a minute or two. A call result that arrives in that minute is lost unless the vendor sends it again. That call then counts as not answered, so a customer who already spoke to the bot can be called again. Deploy outside calling hours.
 
 ## Backups on the server
 

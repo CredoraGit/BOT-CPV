@@ -26,7 +26,7 @@ On Coolify they run in the test site: see [docs/DEPLOY.md](../../docs/DEPLOY.md)
 | 11 | Not on DNC | Verification failed |
 | 12 / 13 | Not on DNC | No answer / busy |
 | 14 | Not on DNC | No answer first, verified at the second call |
-| 15 | Not on DNC | Result never arrives |
+| 15 | Not on DNC | Result never arrives: counts as Call Not Success after 15 minutes |
 | 16 / 17 | Not on DNC | Result arrives twice / late |
 | 18 / 22 | Not on DNC | Error 500 / request refused, no call |
 | 19 | Not on DNC | No answer to the request, but the customer is called |

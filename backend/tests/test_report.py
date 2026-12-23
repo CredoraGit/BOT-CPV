@@ -72,7 +72,7 @@ def test_words_of_every_case(cases, act):
     assert {name: words[case_id] for name, case_id in cases.items()} == {
         "verified": ("Clear", "Connected", "Verification success", "Not sent"),
         "failed": ("Clear", "Connected", "Verification failed", "Not sent"),
-        "retry": ("Clear", "No answer", "Call not successful", "Not sent"),
+        "retry": ("Clear", "No answer", "Call Not Success", "Not sent"),
         "calling": ("Clear", "Bot calling", None, "Not sent"),
         "dnc": ("DNC hit", "Not called", None, "Sent"),
         "no_email": ("DNC hit", "Not called", None, "Not sent"),
@@ -122,7 +122,8 @@ def test_filters_and_exports_agree(cases, act):
     assert client.post(URL, json={"call": "Nonsense"}).status_code == 422
 
 
-def test_tech_errors_and_services_that_are_off(world, act, db):
+def test_tech_errors_and_services_that_are_off(world, act, db, configure):
+    configure(bot_no_answer_minutes=0)
     case_id = called(world)
     world.clock.move(minutes=61)
     world.work()
@@ -288,7 +289,7 @@ def test_words_without_call_outcome(world, vendor, act):
     words = {line["id"]: (line["call"], line["disposition"]) for line in page["lines"]}
     assert words == {
         callback: ("Call back", "Call back"),
-        not_successful: ("Not successful", "Call not successful"),
+        not_successful: ("Call Not Success", "Call Not Success"),
     }
     attempts = {line["id"]: [a["result"] for a in line["attempts"]] for line in page["lines"]}
     assert attempts[callback] == ["Call back", "Scheduled"]

@@ -422,9 +422,9 @@ def _place_call(db: Session, case: Case, process: Process, master: CpvMaster, ex
     attempt.state = answer.state
     attempt.vendor_record_id = answer.record_id
     if answer.state is AttemptState.WAITING:
-        case.next_action_at = attempt.requested_at + timedelta(
-            minutes=get_settings().bot_result_minutes
-        )
+        settings = get_settings()
+        minutes = settings.bot_no_answer_minutes or settings.bot_result_minutes
+        case.next_action_at = attempt.requested_at + timedelta(minutes=minutes)
     else:
         tech_error(case, answer.problem)
 
@@ -440,9 +440,43 @@ def _no_result(db: Session, case: Case) -> None:
         if attempt is not None:
             attempt.state = AttemptState.UNCERTAIN
         tech_error(case, "BOT_UNCERTAIN")
+    elif get_settings().bot_no_answer_minutes and not _results_are_missing(db, case):
+        # The vendor only sees answered calls, so nobody answered this one (plan, D32).
+        attempt.state = AttemptState.ASSUMED
+        retry_or_email(db, case, attempt, SYSTEM)
     else:
         attempt.state = AttemptState.NO_RESULT
         tech_error(case, "BOT_NO_RESULT")
+
+
+def _results_are_missing(db: Session, case: Case) -> bool:
+    """So many calls in a row without a result that the results do not reach us (plan, A29).
+
+    Without this, an outage at the vendor would mean calling and emailing everybody again.
+    """
+    limit = get_settings().bot_no_answer_limit
+    ended = (AttemptState.ASSUMED, AttemptState.NO_RESULT, AttemptState.DONE)
+    latest = db.scalars(
+        select(BotCallAttempt.result_at)
+        .where(BotCallAttempt.process_id == case.process_id, BotCallAttempt.state.in_(ended))
+        .order_by(BotCallAttempt.requested_at.desc(), BotCallAttempt.id.desc())
+        .limit(limit)
+    ).all()
+    return len(latest) == limit and not any(latest)
+
+
+def retry_or_email(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) -> None:
+    """The call did not succeed: call again after the gap, or Email CPV after the last call."""
+    process = db.get_one(Process, case.process_id, populate_existing=True)
+    db.flush()
+    retry = calls_made(db, case) < call_limit(db, case, process)
+    to = CaseStatus.CPV_CALL_FAILED if retry else CaseStatus.EMAIL_CPV_QUEUED
+    details = {"attempt": attempt.attempt_no}
+    move(case, to, actor, reason=attempt.call_outcome, details=details)
+    case.next_action_at = clock.now()
+    if retry:
+        due = clock.now() + timedelta(minutes=process.retry_gap_minutes)
+        case.next_action_at = next_opening(process, due) or due
 
 
 # --- Email CPV -------------------------------------------------------------------------------

@@ -89,7 +89,7 @@ def test_call_not_success_is_retried_then_emailed(world, vendor):  # noqa: F811
     assert world.status(case_id)[0] == "EMAIL_CPV_QUEUED"
     assert calls() == 3
     titles = [describe(e)[0] for e in world.case(case_id).events]
-    assert "Bot call attempt 1 — not successful" in titles
+    assert "Bot call attempt 1 — Call Not Success" in titles
 
 
 @pytest.mark.parametrize(
@@ -268,7 +268,8 @@ def test_restore_stops_callbacks_and_restart_keeps_the_time(world, vendor, db): 
     assert calls() == 2
 
 
-def test_late_callback_result_is_kept_in_history(world, vendor):  # noqa: F811
+def test_late_callback_result_is_kept_in_history(world, vendor, configure):  # noqa: F811
+    configure(bot_no_answer_minutes=0)
     case_id = called(world)
     world.clock.move(minutes=61)
     world.work()

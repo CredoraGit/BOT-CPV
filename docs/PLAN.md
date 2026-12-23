@@ -1,6 +1,6 @@
 # CPV Calling Platform: Version 1 Plan
 
-**Status: v2.6, APPROVED on 22 Dec 2026 and built as step 15d: CPV Master list with date filter and totals (section 0.5, D29 to D31). v2.5 was APPROVED on 22 Dec 2026 and built as step 15c: richer cases list (section 0.4, D24 to D28). v2.4 was APPROVED on 21 Dec 2026 and built as step 15b. v2.3 was approved on 16 Dec 2026 (vendor decisions of 17 Dec added as D11 to D15). v2.4 adds the bot vendor's dispositions and customer callbacks, decided on 21 Dec 2026 (section 0.3, D16 to D22), built as step 15b before step 16. 21 Dec: results carry our `case_id` instead of the vendor's `id` (D23).**
+**Status: v2.7, APPROVED on 23 Dec 2026 and built as step 15e: calls that nobody answers (section 0.6, D32, D33, A27 to A30). v2.6 was APPROVED on 22 Dec 2026 and built as step 15d: CPV Master list with date filter and totals (section 0.5, D29 to D31). v2.5 was APPROVED on 22 Dec 2026 and built as step 15c: richer cases list (section 0.4, D24 to D28). v2.4 was APPROVED on 21 Dec 2026 and built as step 15b. v2.3 was approved on 16 Dec 2026 (vendor decisions of 17 Dec added as D11 to D15). v2.4 adds the bot vendor's dispositions and customer callbacks, decided on 21 Dec 2026 (section 0.3, D16 to D22), built as step 15b before step 16. 21 Dec: results carry our `case_id` instead of the vendor's `id` (D23).**
 
 **Source of truth: the Claude Design canvas "CPV platform screens" and the Credora design system** (imported into `design/` on 16 Dec 2026, version `1797403758-e4b2`). If this plan and the design disagree, the design wins, except where section 0.2 says otherwise and you approve it.
 
@@ -111,6 +111,23 @@ The Admin's CPV Master list shows how many cases each CPV Master has and how far
 
 - Total, Verified and Pending count the cases **received** in the chosen dates. So "Last 7 days" with Pending 140 means 140 of that week's cases are still open.
 - The counts are made in the database from the case status and received time, without reading any customer data. The User's CPV Master cards and the dashboard do not change.
+
+### 0.6 v2.6 to v2.7 (calls nobody answers, approved 23 Dec 2026)
+
+The bot vendor only sees calls the customer answered, and the calling system cannot report the others until phase 2. Until then, a call without a result is assumed to be unanswered **[D32]**.
+
+| Area | v2.6 | v2.7 |
+|---|---|---|
+| Call accepted by the calling system, no result | `TECH_ERROR` after 60 minutes | After **15 minutes**, handled like Call Not Success: retry after the gap, or Email CPV after the last call **[A27]** |
+| Call request unclear or refused | `TECH_ERROR` | Unchanged |
+| Shown as | "No result" | **"Call Not Success"** in the case, its history and the CPV report, the same words as when the vendor reports it; "Not successful" and "Call not successful" on those screens change to it too **[D33]**. The database still records that no result arrived |
+| Result arrives after the 15 minutes | Kept in the history, or used by an Admin on re-initiating | **Used**, as long as no new call or email has started for the case; otherwise kept in the history **[A28]** |
+| No results at all | Each case is a tech error | After **30 calls in a row** without a result in one process, further ones become `TECH_ERROR` again, with the usual IT alert, until a result arrives **[A29]** |
+
+- The 15 minutes and the 30 calls are `.env` settings. The first set to 0 switches the assumption off, for phase 2 **[A30]**.
+- An unanswered call keeps one of the process's call slots until its time is over. With 60 minutes, a few unanswered calls would block new ones; 15 minutes frees the slots four times as fast.
+- **Known risk:** when a result is lost, a customer who already spoke to the bot can be called again or get the email. The vendor's repeats and the late-result rule make this rare, but not impossible.
+- No screen changes other than the words above. `docs/BOT_RESULT_API.md` becomes version 2.2: results for answered calls only, Verification Failed for a callback without a usable time, and `called_at` requested in every result.
 
 ---
 
@@ -253,11 +270,11 @@ A DNC failure never counts as "not on DNC". The case goes to `TECH_ERROR`.
 | Invalid format | 422 | None; logged |
 | Call Back without a future `callback_at`, or Verification Failed without `failure_reason` **[D16]** | 422 | None; logged |
 | Unrecognised disposition or outcome, or a contradiction such as busy and verified | 200 | Saved; case goes to `TECH_ERROR` |
-| Late, case still waiting on that attempt's timeout | 200 | Result is used |
-| Late, case has already moved on | 200 | Saved to the history only |
+| Late, no new call or email has started for the case | 200 | Result is used **[A28]** |
+| Late, a new call or email has started, or the case is closed or a tech error | 200 | Saved to the history only |
 
 ### 2.5 Timeouts and alerts
-- Bot: no callback after 60 minutes -> `TECH_ERROR`. Email: no result after 72 hours -> manual review. Both are `.env` settings. **[A8]**
+- Bot: no result after 15 minutes -> as Call Not Success; `TECH_ERROR` after 30 such calls in a row **[A27, A29]**. With the assumption switched off: `TECH_ERROR` after 60 minutes. Email: no result after 72 hours -> manual review. Both are `.env` settings. **[A8]**
 - DNC requests are retried automatically 3 times (after 30 seconds, 2 minutes and 5 minutes), because repeating them is harmless.
 - IT alerts go by email, grouped so one outage sends one message. They contain case numbers only, never customer data. An outage is one failing step (DNC, bot or email), over all processes. It ends when nothing went wrong for an hour; a reminder follows after 24 hours.
 - When an Admin re-initiates a tech error whose call result arrived late, that result is used instead of calling the customer again.
@@ -324,7 +341,7 @@ Words are not case sensitive; `SUCCESS`, `FAILED`, `CALLBACK` and `NOT_SUCCESSFU
 - **Outside calling hours and days [D19].** The customer's request counts as consent, so the call is placed at the time asked, even outside the process's hours or on an unselected day. History records that it was at the customer's request. If the call cannot be placed within **30 minutes** of the time asked (no free slot, number busy with another case, process paused), and calling hours are closed by then, it waits for the next opening time. **[A23]**
 - **Everything else in 2.1 still applies** before a callback: DNC checked again (on DNC → Email CPV), process active, a free slot, one open call per number, IDs filled in.
 - **No limit on how far ahead [D22].** `callback_at` must be in the future (2 minutes of clock difference allowed). A callback after the case's 90-day deletion never happens: the case appears in "Needs attention" at 80 days like any open case.
-- Re-initiating, editing and timeouts are unchanged: a callback call that gets no result in 60 minutes is a tech error, as any call.
+- Re-initiating, editing and timeouts are unchanged: a callback call that gets no result is handled as any other call without one (section 0.6).
 
 ---
 
@@ -504,7 +521,7 @@ Auth and MFA, users and rights, processes and Email API (with test), CPV Masters
 - Case field columns: with one CPV Master selected, all its fields. Otherwise CPV Master, Customer, Mobile, App ref, and fields shared by the masters shown. Exports always include every field.
 - Attempt columns show the **latest round**; the drawer timeline shows every round. **[D6]**
 - Email status Failed covers failed, bounced and no response. The drawer shows which. In phase 1 the choices are Not sent, Sent and Failed (sending did not work); the customer's answers follow in phase 2. **[D15]**
-- DNC status also has "No data" (D11) and "Not checked". Call status also has "No result", "Not successful" and "Call back" **[D18]**; Disposition also has "Call back".
+- DNC status also has "No data" (D11) and "Not checked". Call status also has "No result", "Call Not Success" **[D33]** and "Call back" **[D18]**; Disposition also has "Call back".
 - One export file holds at most 50,000 cases.
 
 **Logo:** the white "Financing Brokers L.L.C." version without the IDMM line, as the design uses on login, sidebar and the phone top bar. The file `Credora Logo_Finance Brokers LLC white (1).svg` is used because its text is converted to shapes. The other SVGs need the Futura font installed and would look wrong without it. The empty margin and purple background are trimmed in step 1; the artwork is unchanged.
@@ -572,6 +589,7 @@ cpv-platform/
 | 15b | **v2.4:** vendor dispositions, optional outcome and call time, customer callbacks, screens as approved, practice bot and test numbers updated | Each of the four dispositions moves a case as in 2.10; a callback is placed at the time asked, also outside hours, and honoured on the last call; tests pass; test site updated |
 | 15c | **v2.5:** cases list with every field, CPV status, date filter, received, last activity and aging; Booking date field type; case details as a slide-in panel | Aging and the date filter give the right cases for every date choice, also finished, invalid and masked booking dates; masked values stay hidden; tests pass; test site updated |
 | 15d | **v2.6:** CPV Master list with date filter, Total cases, Verified, Pending; Fields, Masked, Review and last-case time removed | The three counts are right for every period, also with no cases; tests pass; test site updated |
+| 15e | **v2.7:** a call without a result is assumed unanswered; late results used; protection against missing results; vendor document 2.2 | No result leads to a retry, and to Email CPV after the last call; a late result stops the next call; after 30 in a row cases stop as tech errors and IT is told; unclear requests are never repeated; tests pass; test site updated |
 | 16 | Connect real DNC, bot and email APIs, one by one | Each is tested on internal numbers, then one bank pilots |
 
 AAFAQ is in your original brief but not in the design. It can be added later on screen, with no code.
@@ -659,6 +677,8 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 | D29 | The CPV Master list has a date filter on the received date only (22 Dec 2026) |
 | D30 | Verified on the CPV Master list = CPV success or Email CPV success (22 Dec 2026) |
 | D31 | Pending on the CPV Master list = every case not finished, including manual review and tech errors (22 Dec 2026) |
+| D32 | Phase 1: a call without a result is treated as not answered. Phase 2: the calling system reports unanswered calls (23 Dec 2026; details in section 0.6) |
+| D33 | A call assumed unanswered is shown as "Call Not Success" (23 Dec 2026) |
 
 ### Assumptions
 | # | Assumption |
@@ -669,7 +689,7 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 | A4 | Compliance accepts Cloudflare and vendor data handling |
 | A5 | 1 call + 2 retries = 3 calls per round |
 | A6 | Re-initiating resets retries, with a maximum of 3 re-initiations (up to 12 calls per customer) |
-| A8 | Timeouts: bot 60 minutes, email 72 hours |
+| A8 | Timeouts: bot 60 minutes (15 while A27 applies), email 72 hours |
 | A9 | Email alerts to IT; bot and email requests are not repeated automatically after a timeout |
 | A10 | No email address -> manual review |
 | A11 | Emails are sent at any hour |
@@ -685,6 +705,10 @@ The last two digits of the test mobile number choose the DNC and bot result; a w
 | A24 | At most one extra call per round for a callback; a second callback asked on that extra call goes to Email CPV |
 | A25 | A masked Booking date stays hidden, but its aging in days is shown |
 | A26 | Setting the Booking date field on a CPV Master fills it for that master's existing cases; a QA correction updates it |
+| A27 | No result 15 minutes after the call request means nobody answered. The calling system dials at once, and a verification call with its result takes less than 15 minutes |
+| A28 | A result that comes after the 15 minutes is still used while no new call or email has started |
+| A29 | After 30 calls in a row without a result in one process, further ones are tech errors until a result arrives |
+| A30 | Both limits are `.env` settings; 0 minutes switches the assumption off |
 
 ### Open points
 | # | Needed | From | Before |

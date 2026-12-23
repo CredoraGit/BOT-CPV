@@ -59,7 +59,7 @@ export const RESULT_TONES: Record<string, Tone> = {
   'Verification success': 'success',
   'Verification failed': 'warning',
   'Call back': 'callback',
-  'Call not successful': 'brand',
+  'Call Not Success': 'brand',
   'Tech error': 'danger',
 };
 export const EMAIL_TONES: Record<string, Tone> = {

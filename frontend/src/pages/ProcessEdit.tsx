@@ -132,7 +132,7 @@ function ProcessForm({ process, hosts, secrets }: FormProps) {
               required
               min={0}
               max={2}
-              hint={'Bot retries after "call not successful", at most 2. Then the case goes to Email CPV.'}
+              hint={'Bot retries after "Call Not Success", at most 2. Then the case goes to Email CPV.'}
               value={retries}
               onChange={(event) => setRetries(event.target.value)}
             />

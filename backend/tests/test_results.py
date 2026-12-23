@@ -220,7 +220,8 @@ def test_late_result_is_used_while_the_case_still_waits(world, vendor):
     assert world.status(case_id)[0] == "CPV_SUCCESS"
 
 
-def test_late_result_after_the_timeout_is_only_kept(world, vendor, db):
+def test_late_result_after_the_timeout_is_only_kept(world, vendor, db, configure):
+    configure(bot_no_answer_minutes=0)
     case_id = called(world)
     when = world_time(0)
     world.clock.move(minutes=61)
@@ -234,7 +235,8 @@ def test_late_result_after_the_timeout_is_only_kept(world, vendor, db):
     assert vendor(case_id, called_at=when, **VERIFIED).status_code == 409
 
 
-def test_late_result_never_ends_a_newer_call_to_the_same_number(world, vendor):
+def test_late_result_never_ends_a_newer_call_to_the_same_number(world, vendor, configure):
+    configure(bot_no_answer_minutes=0)
     first, second = world.add(), world.add()
     world.work()
     when = world_time(0)

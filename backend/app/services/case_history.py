@@ -36,8 +36,8 @@ def describe(event: CaseEvent) -> tuple[str, str]:
     details = event.details or {}
     to = CaseStatus(event.to_status)
     call = f"Bot call attempt {details.get('attempt', '')}".strip()
-    # Without the dialer's outcome (plan, D18) the vendor only says the call was not successful.
-    outcome = OUTCOMES.get(event.reason, "not successful")
+    # Without the dialer's outcome (plan, D18) or a result (D33), only this is known.
+    outcome = OUTCOMES.get(event.reason, "Call Not Success")
     dnc = f"DNC check — {DNC[DncResult(details['dnc'])]}" if "dnc" in details else None
 
     if event.reason == "LATE_RESULT":
@@ -112,6 +112,6 @@ def _late_result(details: dict) -> str:
         case "CALLBACK":
             return "customer asked for a callback"
         case "NOT_SUCCESSFUL":
-            return OUTCOMES.get(details.get("call_outcome"), "not successful")
+            return OUTCOMES.get(details.get("call_outcome"), "Call Not Success")
         case _:
             return "not understood"

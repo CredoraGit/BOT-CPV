@@ -6,24 +6,20 @@ from app.services.audit import Actor
 
 S = CaseStatus
 # Every other move is refused. Phase 2 adds email results.
+# Where a call result can take a case.
+RESULTS = {S.CPV_SUCCESS, S.MANUAL_REVIEW, S.CALLBACK_SCHEDULED, S.TECH_ERROR}
 ALLOWED: dict[CaseStatus | None, set[CaseStatus]] = {
     None: {S.RECEIVED},
     # Any open step can become a tech error after a backup was restored.
     S.RECEIVED: {S.MANUAL_REVIEW, S.DNC_CHECK, S.BOT_CALL_QUEUED, S.TECH_ERROR},
     S.DNC_CHECK: {S.BOT_CALL_QUEUED, S.EMAIL_CPV_QUEUED, S.TECH_ERROR},
-    S.BOT_CALL_QUEUED: {S.BOT_CALL_IN_PROGRESS, S.EMAIL_CPV_QUEUED, S.TECH_ERROR},
-    S.BOT_CALL_IN_PROGRESS: {
-        S.CPV_SUCCESS,
-        S.CPV_CALL_FAILED,
-        S.MANUAL_REVIEW,
-        S.EMAIL_CPV_QUEUED,
-        S.CALLBACK_SCHEDULED,
-        S.TECH_ERROR,
-    },
-    S.CPV_CALL_FAILED: {S.BOT_CALL_QUEUED, S.TECH_ERROR},
+    # From these three also by a result that came after we stopped waiting (plan, A28).
+    S.BOT_CALL_QUEUED: {S.BOT_CALL_IN_PROGRESS, S.EMAIL_CPV_QUEUED} | RESULTS,
+    S.BOT_CALL_IN_PROGRESS: {S.CPV_CALL_FAILED, S.EMAIL_CPV_QUEUED} | RESULTS,
+    S.CPV_CALL_FAILED: {S.BOT_CALL_QUEUED} | RESULTS,
     # At the time the customer asked for (plan, section 2.11).
     S.CALLBACK_SCHEDULED: {S.BOT_CALL_QUEUED, S.TECH_ERROR},
-    S.EMAIL_CPV_QUEUED: {S.EMAIL_CPV_SENT, S.MANUAL_REVIEW, S.TECH_ERROR},
+    S.EMAIL_CPV_QUEUED: {S.EMAIL_CPV_SENT} | RESULTS,
     # Corrected and re-initiated by a person.
     S.MANUAL_REVIEW: {S.DNC_CHECK, S.BOT_CALL_QUEUED},
     # Restarted by an Admin: the failed step again, or the late call result is used after all.

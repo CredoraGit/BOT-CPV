@@ -413,5 +413,5 @@ def test_calls_without_outcome_are_not_successful(world, act, vendor):
     vendor(case_id, called_at=None, disposition="Call Not Success")
     lines = act("admin").get(f"{URL}/{case_id}").json()["calls"]["lines"]
     assert [(line["tag"], line["result"]) for line in lines] == [
-        ("Not successful", "Call Not Success")
+        ("Call Not Success", "Customer not reached or not verified")
     ]

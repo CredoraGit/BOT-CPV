@@ -68,7 +68,7 @@ a{color:#6e236a}a:hover{color:#5a1c57}
         <span class="lbl" style="margin-right: 2px">Filter by</span>
         <select class="sel" aria-label="DNC status" value="{{ v_dnc }}" onChange="{{ fDnc }}"><option value="">DNC: any</option><option>Clear</option><option>DNC hit</option><option>Check off</option></select>
         <select class="sel" aria-label="Call status" value="{{ v_call }}" onChange="{{ fCall }}"><option value="">Call status: any</option><option>Connected</option><option>No answer</option><option>Busy</option><option>Not called</option><option>Queued</option><option>Bot calling</option></select>
-        <select class="sel" aria-label="Disposition" value="{{ v_dispo }}" onChange="{{ fDispo }}"><option value="">Disposition: any</option><option>Verification success</option><option>Verification failed</option><option>Call not successful</option><option>Tech error</option></select>
+        <select class="sel" aria-label="Disposition" value="{{ v_dispo }}" onChange="{{ fDispo }}"><option value="">Disposition: any</option><option>Verification success</option><option>Verification failed</option><option>Call Not Success</option><option>Tech error</option></select>
         <select class="sel" aria-label="Email verification status" value="{{ v_email }}" onChange="{{ fEmail }}"><option value="">Email: any</option><option>Not sent</option><option>Sent</option><option>Verified</option><option>Pending reply</option><option>Failed</option></select>
         <span style="margin-left: auto; font-size: 12px; color: #5f6470">Inserted · {{ rangeLabel }}</span>
       </div>
@@ -196,21 +196,21 @@ class Component extends DCLogic {
     const RAW = [
       ['CPV-10422', 'ENBD', 'ENBD Cards', '09:12', '09:15', 'Clear', 'Connected', 'Verification failed', ['09:15', 'No answer'], ['10:15', 'Connected'], null, null, 'Not sent', 'Omar H.', '4821', 'APP-558210', 'Platinum Card', 'AG-0457'],
       ['CPV-10431', 'ENBD', 'ENBD Cards', '09:20', '09:21', 'Clear', 'Connected', 'Verification success', ['09:21', 'Connected'], null, null, null, 'Not sent', 'Priya N.', '1907', 'APP-558244', 'Titanium Card', 'AG-0412'],
-      ['CPV-10433', 'ENBD', 'ENBD Personal Loans', '09:31', '09:33', 'Clear', 'No answer', 'Call not successful', ['09:33', 'No answer'], ['10:33', 'No answer'], ['11:33', 'Scheduled'], null, 'Not sent', 'Khalid A.', '6630', 'APP-558250', 'Personal Loan', 'AG-0388'],
+      ['CPV-10433', 'ENBD', 'ENBD Personal Loans', '09:31', '09:33', 'Clear', 'No answer', 'Call Not Success', ['09:33', 'No answer'], ['10:33', 'No answer'], ['11:33', 'Scheduled'], null, 'Not sent', 'Khalid A.', '6630', 'APP-558250', 'Personal Loan', 'AG-0388'],
       ['CPV-10440', 'ENBD', 'ENBD Auto Loans', '09:40', D, 'DNC hit', 'Not called', D, null, null, null, '09:41', 'Pending reply', 'Faisal R.', '7745', 'APP-558271', 'Auto Loan', 'AG-0501'],
       ['CPV-20118', 'RAK', 'RAK Cards', '09:44', D, 'DNC hit', 'Not called', D, null, null, null, '09:44', 'Verified', 'Sara K.', '3390', 'APP-771023', 'RAK Red Card', 'AG-0610'],
       ['CPV-20121', 'RAK', 'RAK Cards', '09:52', '09:53', 'Clear', 'Connected', 'Verification success', ['09:53', 'Connected'], null, null, null, 'Not sent', 'Ahmed B.', '5521', 'APP-771030', 'RAK World Card', 'AG-0615'],
-      ['CPV-30552', 'CBD', 'CBD Personal Loans', '10:02', '10:03', 'Clear', 'Busy', 'Call not successful', ['10:03', 'Busy'], ['11:03', 'Busy'], ['12:03', 'No answer'], '12:04', 'Verified', 'Neha P.', '2208', 'APP-330981', 'Personal Loan', 'AG-0702'],
+      ['CPV-30552', 'CBD', 'CBD Personal Loans', '10:02', '10:03', 'Clear', 'Busy', 'Call Not Success', ['10:03', 'Busy'], ['11:03', 'Busy'], ['12:03', 'No answer'], '12:04', 'Verified', 'Neha P.', '2208', 'APP-330981', 'Personal Loan', 'AG-0702'],
       ['CPV-30560', 'CBD', 'CBD Personal Loans', '10:10', '10:11', 'Clear', 'Connected', 'Verification success', ['10:11', 'Connected'], null, null, null, 'Not sent', 'Rashid M.', '9014', 'APP-330994', 'Personal Loan', 'AG-0705'],
       ['CPV-50077', 'FAB', 'FAB Cards', '10:15', '10:16', 'Check off', 'No answer', 'Tech error', ['10:16', 'No answer'], ['11:16', 'No answer'], ['12:16', 'No answer'], '12:17', 'Failed', 'Joseph T.', '6612', 'APP-905512', 'FAB Cashback Card', 'AG-0811'],
       ['CPV-50081', 'FAB', 'FAB Cards', '10:22', '10:22', 'Check off', 'Connected', 'Verification success', ['10:22', 'Connected'], null, null, null, 'Not sent', 'Huda S.', '4478', 'APP-905530', 'FAB Rewards Card', 'AG-0814'],
-      ['CPV-40210', 'DIB', 'DIB Auto Finance', '10:30', '10:31', 'Clear', 'No answer', 'Call not successful', ['10:31', 'No answer'], ['11:31', 'Scheduled'], null, null, 'Not sent', 'Vikram J.', '8836', 'APP-440120', 'Auto Finance', 'AG-0920'],
+      ['CPV-40210', 'DIB', 'DIB Auto Finance', '10:30', '10:31', 'Clear', 'No answer', 'Call Not Success', ['10:31', 'No answer'], ['11:31', 'Scheduled'], null, null, 'Not sent', 'Vikram J.', '8836', 'APP-440120', 'Auto Finance', 'AG-0920'],
       ['CPV-40215', 'DIB', 'DIB Auto Finance', '10:41', '10:42', 'Clear', 'Bot calling', D, ['10:42', 'In progress'], null, null, null, 'Not sent', 'Layla F.', '1173', 'APP-440133', 'Auto Finance', 'AG-0923'],
       ['CPV-10448', 'ENBD', 'ENBD Cards', '13 Dec 18:47', '09:02', 'Clear', 'Connected', 'Verification success', ['09:02', 'Connected'], null, null, null, 'Not sent', 'Leila T.', '8803', 'APP-558301', 'Platinum Card', 'AG-0457'],
       ['CPV-10452', 'ENBD', 'ENBD Personal Loans', '10:55', D, 'Clear', 'Queued', D, null, null, null, null, 'Not sent', 'Imran Q.', '2740', 'APP-558320', 'Personal Loan', 'AG-0390']
     ];
     const DNCC = { Clear: ['#e3f4ea', '#1f7a4d'], 'DNC hit': ['#e5effb', '#1f5fae'], 'Check off': ['#f5f7fa', '#5f6470'] };
-    const DISP = { 'Verification success': ['#e3f4ea', '#1f7a4d'], 'Verification failed': ['#fdf1dc', '#8a4b05'], 'Call not successful': ['#f4e9f3', '#6e236a'], 'Tech error': ['#fde8e6', '#b42318'], [D]: ['#f5f7fa', '#5f6470'] };
+    const DISP = { 'Verification success': ['#e3f4ea', '#1f7a4d'], 'Verification failed': ['#fdf1dc', '#8a4b05'], 'Call Not Success': ['#f4e9f3', '#6e236a'], 'Tech error': ['#fde8e6', '#b42318'], [D]: ['#f5f7fa', '#5f6470'] };
     const EM = { 'Not sent': ['#f5f7fa', '#5f6470'], Sent: ['#e5effb', '#1f5fae'], Verified: ['#e3f4ea', '#1f7a4d'], 'Pending reply': ['#fdf1dc', '#8a4b05'], Failed: ['#fde8e6', '#b42318'] };
     const day = (t) => (t === D || /Dec/.test(t)) ? t : '14 Dec ' + t;
     const all = RAW.map((x) => {
@@ -231,7 +231,7 @@ class Component extends DCLogic {
       { l: 'Cases', v: scale(rows.length), c: '#ff1f8f' },
       { l: 'Verified', v: scale(cnt((r) => r.dispo === 'Verification success')), c: '#00b86b' },
       { l: 'Failed — review', v: scale(cnt((r) => r.dispo === 'Verification failed')), c: '#ff7a00' },
-      { l: 'Call not successful', v: scale(cnt((r) => r.dispo === 'Call not successful')), c: '#9b5cff' },
+      { l: 'Call Not Success', v: scale(cnt((r) => r.dispo === 'Call Not Success')), c: '#9b5cff' },
       { l: 'DNC hits', v: scale(cnt((r) => r.dnc === 'DNC hit')), c: '#1a5cff' },
       { l: 'Email verified', v: scale(cnt((r) => r.email === 'Verified')), c: '#00b86b' },
       { l: 'Tech errors', v: scale(cnt((r) => r.dispo === 'Tech error')), c: '#e0193a' }

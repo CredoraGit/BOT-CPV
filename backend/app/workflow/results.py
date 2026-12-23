@@ -20,20 +20,22 @@ from app.models import (
     CaseEvent,
     CaseStatus,
     Disposition,
+    EmailAttempt,
     Process,
     ReviewReason,
     Transcript,
 )
 from app.services.api_clients import actor_of
 from app.services.audit import Actor
-from app.workflow.calling_hours import next_opening
-from app.workflow.engine import call_limit, calls_made, lock_case, tech_error
+from app.workflow.engine import calls_made, lock_case, retry_or_email, tech_error
 from app.workflow.status import move
 
 # The clocks of two systems are never exactly the same.
 CLOCK_DIFFERENCE = timedelta(minutes=2)
 # Saved when the calling system sent an outcome we do not know.
 UNKNOWN_OUTCOME = "UNKNOWN"
+# After a call without a result, the next call or email has not started yet.
+NOT_STARTED = (CaseStatus.CPV_CALL_FAILED, CaseStatus.BOT_CALL_QUEUED, CaseStatus.EMAIL_CPV_QUEUED)
 
 
 def receive(db: Session, client: ApiClient, result: BotResult) -> Case:
@@ -56,7 +58,8 @@ def receive(db: Session, client: ApiClient, result: BotResult) -> Case:
         db.add(Transcript(bot_call_attempt_id=attempt.id, content=result.transcript))
 
     actor = actor_of(client)
-    if attempt.state in OPEN_STATES and case.status == CaseStatus.BOT_CALL_IN_PROGRESS:
+    waiting = attempt.state in OPEN_STATES and case.status == CaseStatus.BOT_CALL_IN_PROGRESS
+    if waiting or _is_in_time_after_all(db, case, attempt):
         attempt.state = AttemptState.DONE
         apply_result(db, case, attempt, actor)
     else:
@@ -91,6 +94,34 @@ def _find_attempt(db: Session, client: ApiClient, result: BotResult) -> BotCallA
     return attempt
 
 
+def _is_in_time_after_all(db: Session, case: Case, attempt: BotCallAttempt) -> bool:
+    """We stopped waiting, but nothing was done with the customer since (plan, A28)."""
+    if attempt.state not in (AttemptState.ASSUMED, AttemptState.NO_RESULT):
+        return False
+    if case.status not in NOT_STARTED or attempt.round_no != case.round_no:
+        return False
+    if is_clear(attempt) and attempt.disposition == Disposition.NOT_SUCCESSFUL:
+        # Exactly what was assumed: the next step is already planned.
+        return False
+    db.flush()
+    newer_call = select(BotCallAttempt.id).where(
+        BotCallAttempt.case_id == case.id,
+        BotCallAttempt.round_no == case.round_no,
+        BotCallAttempt.attempt_no > attempt.attempt_no,
+        BotCallAttempt.state != AttemptState.NOT_PLACED,
+    )
+    email = select(EmailAttempt.id).where(
+        EmailAttempt.case_id == case.id, EmailAttempt.round_no == case.round_no
+    )
+    if db.scalar(select(newer_call.exists() | email.exists())):
+        return False
+    if attempt.disposition == Disposition.CALLBACK:
+        # Asked again on the one extra call (A24): Email CPV, which is already planned.
+        process = db.get_one(Process, case.process_id, populate_existing=True)
+        return calls_made(db, case) <= 1 + process.retry_count
+    return True
+
+
 def is_clear(attempt: BotCallAttempt) -> bool:
     """False for a word we do not know, or a contradiction such as "busy" and "verified".
 
@@ -116,7 +147,7 @@ def apply_result(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor)
     elif attempt.disposition == Disposition.CALLBACK:
         _callback(db, case, attempt, actor)
     else:
-        _retry_or_email(db, case, attempt, actor)
+        retry_or_email(db, case, attempt, actor)
 
 
 def _callback(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) -> None:
@@ -134,19 +165,6 @@ def _callback(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) ->
     details |= {"callback_at": attempt.callback_at.isoformat(), "retry": made, "of": allowed - 1}
     move(case, CaseStatus.CALLBACK_SCHEDULED, actor, details=details)
     case.next_action_at = attempt.callback_at
-
-
-def _retry_or_email(db: Session, case: Case, attempt: BotCallAttempt, actor: Actor) -> None:
-    process = db.get_one(Process, case.process_id, populate_existing=True)
-    db.flush()
-    retry = calls_made(db, case) < call_limit(db, case, process)
-    to = CaseStatus.CPV_CALL_FAILED if retry else CaseStatus.EMAIL_CPV_QUEUED
-    details = {"attempt": attempt.attempt_no}
-    move(case, to, actor, reason=attempt.call_outcome, details=details)
-    case.next_action_at = clock.now()
-    if retry:
-        due = clock.now() + timedelta(minutes=process.retry_gap_minutes)
-        case.next_action_at = next_opening(process, due) or due
 
 
 def _keep_in_history(case: Case, attempt: BotCallAttempt, actor: Actor) -> None:

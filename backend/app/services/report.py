@@ -46,7 +46,7 @@ Call = Literal[
     "Connected",
     "No answer",
     "Busy",
-    "Not successful",
+    "Call Not Success",
     "Call back",
     "No result",
     "Not called",
@@ -54,7 +54,7 @@ Call = Literal[
     "Bot calling",
 ]
 Disposition = Literal[
-    "Verification success", "Verification failed", "Call back", "Call not successful", "Tech error"
+    "Verification success", "Verification failed", "Call back", "Call Not Success", "Tech error"
 ]
 Email = Literal["Not sent", "Sent", "Failed"]
 
@@ -68,7 +68,7 @@ WITHOUT_OUTCOME = {
     DispositionWord.CALLBACK: "Call back",
     DispositionWord.SUCCESS: "Connected",
     DispositionWord.FAILED: "Connected",
-    DispositionWord.NOT_SUCCESSFUL: "Not successful",
+    DispositionWord.NOT_SUCCESSFUL: "Call Not Success",
 }
 
 
@@ -80,7 +80,10 @@ def call_label(state: str, outcome: str | None, disposition: str | None) -> str:
         return OUTCOMES[CallOutcome(outcome)]
     if disposition == DispositionWord.CALLBACK:
         return "Call back"
-    return WITHOUT_OUTCOME.get(disposition, "No result") if outcome is None else "No result"
+    if outcome is not None:
+        return "No result"
+    assumed = state == AttemptState.ASSUMED and disposition is None
+    return "Call Not Success" if assumed else WITHOUT_OUTCOME.get(disposition, "No result")
 
 
 @dataclass(frozen=True)
@@ -201,6 +204,12 @@ class Report:
                 (last.c.call_outcome.is_(None) & (last.c.disposition == word), label)
                 for word, label in WITHOUT_OUTCOME.items()
             ),
+            (
+                (last.c.state == AttemptState.ASSUMED)
+                & last.c.disposition.is_(None)
+                & last.c.call_outcome.is_(None),
+                "Call Not Success",
+            ),
             (last.c.state.is_not(None), "No result"),
             (Case.status.in_((S.RECEIVED, S.DNC_CHECK, S.BOT_CALL_QUEUED)), "Queued"),
             else_="Not called",
@@ -212,8 +221,9 @@ class Report:
             (Case.status == S.CALLBACK_SCHEDULED, "Call back"),
             # Any other finished call, also when the next step already started.
             (
-                (last.c.state == AttemptState.DONE) | last.c.call_outcome.is_not(None),
-                "Call not successful",
+                last.c.state.in_((AttemptState.DONE, AttemptState.ASSUMED))
+                | last.c.call_outcome.is_not(None),
+                "Call Not Success",
             ),
         )
         email = case(
@@ -265,7 +275,7 @@ class Report:
             func.count(),
             count(columns.disposition == "Verification success"),
             count(columns.disposition == "Verification failed"),
-            count(columns.disposition == "Call not successful"),
+            count(columns.disposition == "Call Not Success"),
             count(columns.dnc == "DNC hit"),
             count(columns.email == "Sent"),
             count(columns.disposition == "Tech error"),

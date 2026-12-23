@@ -290,7 +290,8 @@ def test_no_call_beyond_the_limit(world, db):
     assert log_of("bot_call") == []
 
 
-def test_only_one_open_call_per_number(world):
+def test_only_one_open_call_per_number(world, configure):
+    configure(bot_no_answer_minutes=0)
     world.add_process("RAK")
     first, second = world.add(), world.add(process="RAK")
     world.work()

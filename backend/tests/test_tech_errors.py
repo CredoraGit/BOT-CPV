@@ -136,8 +136,9 @@ def test_uncertain_email_is_sent_again_only_after_a_restart(
     ],
 )
 def test_late_result_is_used_instead_of_calling_again(
-    world, db, admin, outcome, disposition, expected
+    world, db, admin, configure, outcome, disposition, expected
 ):
+    configure(bot_no_answer_minutes=0)
     case_id = world.add()
     world.work()
     world.clock.move(minutes=61)
